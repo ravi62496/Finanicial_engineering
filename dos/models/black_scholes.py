@@ -164,39 +164,49 @@ class BlackScholesSimulator(Simulator):
             records the minimum asset price across substeps (for barrier checks).
         """
         batch_size = x_curr.shape[0]
-        x = x_curr.clone()
-        min_in_period = torch.amin(x, dim=-1, keepdim=True)
-
-        t_base = n * self._dt
-
-        for s in range(self._substeps):
-            t_start = t_base + s * self._dt_sub
-            t_end = t_start + self._dt_sub
-
-            # Generate independent standard normals Z ~ N(0, I)
+        if self._substeps == 1:
             z_ind = torch.randn(
                 (batch_size, self.d),
                 generator=generator,
                 device=self.device,
                 dtype=self.dtype
             )
-            # Correlate: Z_corr = Z @ L.T
             z_corr = z_ind @ self.L.T
-
-            # Log-return increment
             log_return = self.drift_sub + self.vol_sub * z_corr
-            x = x * torch.exp(log_return)
-
-            # Check discrete dividend factor at T_i
-            div_factor = self._check_dividend_jump(t_start, t_end)
+            x = x_curr * torch.exp(log_return)
+            div_factor = self._check_dividend_jump(n * self._dt, (n + 1) * self._dt)
             if div_factor is not None:
                 x = x * div_factor
+            min_in_period = torch.minimum(
+                torch.amin(x_curr, dim=-1, keepdim=True),
+                torch.amin(x, dim=-1, keepdim=True)
+            )
+            return x, min_in_period
 
-            # Track minimum across assets for barrier monitoring
-            min_sub = torch.amin(x, dim=-1, keepdim=True)
-            min_in_period = torch.minimum(min_in_period, min_sub)
+        # Vectorized substeps across period n -> n+1
+        z_ind = torch.randn(
+            (batch_size, self._substeps, self.d),
+            generator=generator,
+            device=self.device,
+            dtype=self.dtype
+        )
+        z_corr = z_ind @ self.L.T
+        log_ret = self.drift_sub + self.vol_sub * z_corr
 
-        return x, min_in_period
+        t_base = n * self._dt
+        for s in range(self._substeps):
+            t_start = t_base + s * self._dt_sub
+            t_end = t_start + self._dt_sub
+            div_factor = self._check_dividend_jump(t_start, t_end)
+            if div_factor is not None:
+                log_ret[:, s, :] += torch.log(div_factor)
+
+        all_s = x_curr.unsqueeze(1) * torch.exp(torch.cumsum(log_ret, dim=1))
+        x_next = all_s[:, -1, :]
+        min_sub = torch.amin(all_s, dim=(1, 2), keepdim=True).squeeze(-1)
+        min_start = torch.amin(x_curr, dim=-1, keepdim=True)
+        min_in_period = torch.minimum(min_start, min_sub)
+        return x_next, min_in_period
 
     def simulate_continuation(
         self,

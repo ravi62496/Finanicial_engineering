@@ -257,7 +257,10 @@ def train_stopping_policy(
         x0 = eval_paths[:1, 0, :]
         g0 = product.payoff(0, x0).item()
 
-    if sense == "max":
+    can_stop_at_0 = getattr(product, "can_stop_at_0", True)
+    if not can_stop_at_0:
+        f0 = 0
+    elif sense == "max":
         f0 = 1 if g0 >= c0_hat else 0
     else:
         f0 = 1 if g0 <= c0_hat else 0

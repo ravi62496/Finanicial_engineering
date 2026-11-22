@@ -1,0 +1,2 @@
+product,d,s0,L,t_L,U,t_U,point,CI_low,CI_high,ref_L,ref_U,ref_point,inside_CI,rel_gap,t_train
+BermudanBasketPut_Avg,5,100.0,6.319,0.74,6.3256,9.3,6.3223,6.3109,6.3298,2.148,2.157,2.1525,False,0.00104,172.75
