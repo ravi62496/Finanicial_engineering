@@ -85,6 +85,7 @@ class BlackScholesSimulator(Simulator):
         self.corr_matrix = corr_matrix
         # Cholesky factor for correlated standard normals: Z_corr = Z @ L.T
         self.L = torch.linalg.cholesky(corr_matrix)
+        self.cholesky = self.L
 
         # Precompute drift per substep for continuous dividend:
         # drift = (r - delta_i - 0.5 * sigma_i^2) * dt_sub

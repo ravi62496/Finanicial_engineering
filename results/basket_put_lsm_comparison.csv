@@ -1,0 +1,2 @@
+product,d,s0,K,r,delta,sigma,T,N,euro_price,euro_se,lsm_price,lsm_se,DOS_L,DOS_L_se,DOS_U,DOS_U_se,DOS_point,DOS_CI_low,DOS_CI_high,rel_gap,t_train
+BermudanBasketPut_r005,5,100.0,100.0,0.05,0.0,0.2,3.0,9,1.347,0.0018,2.4779,0.0035,2.4799,0.0017,2.4808,0.0009,2.4804,2.4766,2.4825,0.00036,171.82

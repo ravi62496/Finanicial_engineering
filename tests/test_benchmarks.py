@@ -1,6 +1,7 @@
 """Unit tests for analytical benchmarks and European lower bound arbitrage inequalities."""
 import unittest
 import math
+import torch
 from dos.benchmarks.reference_values import REFERENCE_VALUES, PAPER_TABLE1_VALUES
 from dos.benchmarks.black_scholes_analytic import (
     black_scholes_call_1d,
@@ -66,6 +67,28 @@ class TestBenchmarks(unittest.TestCase):
             self.assertIsInstance(val, tuple)
             self.assertEqual(len(val), 2)
             self.assertLess(val[0], val[1])
+
+    def test_lsm_1d_bermudan_put_benchmark(self):
+        """Test Longstaff-Schwartz LSM pricer matches 1D Bermudan tree within 3 SE."""
+        from dos.models.black_scholes import BlackScholesSimulator
+        from dos.products.american_put import BermudanPut1D
+        from dos.benchmarks.lsm import LongstaffSchwartzPricer
+        from dos.config.loader import resolve_device
+
+        dev = resolve_device("auto")
+        s0, K, r, delta, sigma, T, N = 100.0, 100.0, 0.05, 0.0, 0.20, 1.0, 10
+        sim = BlackScholesSimulator(d=1, s0=s0, r=r, delta=delta, sigma=sigma, rho=0.0, T=T, N=N, device=dev)
+        prod = BermudanPut1D(K=K, r=r, T=T, N=N)
+
+        tree_val = price_bermudan_put_binomial(s0, K, r, delta, sigma, T, N=N, M_total=5000)
+
+        gen = torch.Generator(device=dev.type).manual_seed(42)
+        lsm = LongstaffSchwartzPricer(sim, prod, degree=2)
+        lsm.fit(n_train_paths=100000, generator=gen)
+        price_lsm, se_lsm, _ = lsm.price(n_test_paths=200000, generator=gen)
+
+        diff = abs(price_lsm - tree_val)
+        self.assertLess(diff, 3.0 * se_lsm, f"LSM price {price_lsm:.4f} differs from tree {tree_val:.4f} by {diff:.4f} (tol={3*se_lsm:.4f})")
 
 
 if __name__ == "__main__":

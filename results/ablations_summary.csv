@@ -1,0 +1,8 @@
+experiment,bound_type,value,se,runtime_s,speedup,notes
+Standard_Upper_Bound,U_hat,26.1733,0.0185,9.72,1.0,Full J=16384 inner paths
+Antithetic_Upper_Bound,U_hat,26.186,0.0184,9.76,1.0,"8192 antithetic pairs (+Z, -Z)"
+Boundary_Adaptive_Upper_Bound,U_hat,26.1874,0.0184,10.34,0.94,"J=16384 on boundary, J=256 elsewhere"
+Per_Step_Networks,L_hat,25.9955,0.0097,54.53,1.0,N-1 separate networks (3608 params)
+Shared_Time_Network,L_hat,16.0024,0.0135,191.79,0.28,Single time-augmented network (2623 params)
+Temperature_Annealing,L_hat_mean_3seeds,26.0193,0.005,0.0,1.0,tau decayed 1.0 -> 0.05
+Fixed_Temperature,L_hat_mean_3seeds,25.908,0.0222,0.0,1.0,tau = 1.0 constant

@@ -154,6 +154,7 @@ def train_stopping_policy(
 
     # Backward induction: n = N-1 down to 1
     for n in range(N - 1, 0, -1):
+        print(f"  Training network {n}/{N-1} ({steps_per_net} steps)...", flush=True)
         net_n = StoppingNetwork(
             in_dim=product.augmented_dim,
             hidden_dims=hidden_dims,
@@ -186,6 +187,7 @@ def train_stopping_policy(
         n_losses: List[float] = []
         n_gaps: List[float] = []
 
+        log_stride = 1 if steps_per_net <= 100 else 20
         for step in range(steps_per_net):
             # 1. DRAW A FRESH BATCH OF PATHS AT EVERY GRADIENT STEP
             # Shape: (batch_size, N + 1, d)
@@ -226,15 +228,15 @@ def train_stopping_policy(
             if scheduler is not None:
                 scheduler.step()
 
-            n_losses.append(loss.item())
-
-            # 4. Monitor Soft vs Hard decision gap
-            with torch.no_grad():
-                net_n.eval()
-                hard_f = (prob >= 0.5).to(dtype=dtype)
-                hard_objective = g_n * hard_f + v_next * (1.0 - hard_f)
-                gap = torch.mean(torch.abs(soft_objective - hard_objective)).item()
-                n_gaps.append(gap)
+            if step % log_stride == 0 or step == steps_per_net - 1:
+                n_losses.append(loss.item())
+                # 4. Monitor Soft vs Hard decision gap
+                with torch.no_grad():
+                    net_n.eval()
+                    hard_f = (prob >= 0.5).to(dtype=dtype)
+                    hard_objective = g_n * hard_f + v_next * (1.0 - hard_f)
+                    gap = torch.mean(torch.abs(soft_objective - hard_objective)).item()
+                    n_gaps.append(gap)
 
         # Freeze network n in eval mode
         net_n.eval()
