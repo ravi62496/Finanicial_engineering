@@ -1,0 +1,17 @@
+# Bermudan Max-Call Option parameters (Becker et al. 2019, Table 1 & Table 2)
+name: "max_call"
+sense: "max"
+
+# Market & Model Parameters
+r: 0.05            # Risk-free rate (5%)
+delta: 0.10        # Continuous dividend yield (10%)
+sigma: 0.20        # Volatility (20% for symmetric case)
+rho: 0.0           # Correlation (0 for Table 1 and Table 2)
+K: 100.0           # Strike price
+T: 3.0             # Maturity in years
+N: 9               # Number of exercise intervals (dates t_0=0, ..., t_9=3)
+substeps: 1        # Substeps per period
+
+# Spot price variants tested in paper: [90.0, 100.0, 110.0]
+s0: 100.0
+d: 2

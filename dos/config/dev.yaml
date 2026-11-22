@@ -1,0 +1,24 @@
+# Fast development configuration for testing and validation
+device: "auto"
+dtype: "float32"
+
+seeds:
+  train: 42
+  lower_bound: 1337
+  upper_bound: 2026
+
+training:
+  steps_per_network: 100
+  batch_size: 1024
+  lr: 0.001
+  hidden_dims: null  # null defaults to [d + 40]
+
+lower_bound:
+  k_l: 20000
+  batch_size: 10000
+
+upper_bound:
+  k_u: 64
+  j: 512
+  chunk_outer: 32
+  chunk_inner: 256

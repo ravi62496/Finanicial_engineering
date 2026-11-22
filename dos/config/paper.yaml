@@ -1,0 +1,24 @@
+# Exact configuration from Becker, Cheridito, Jentzen (JMLR 2019)
+device: "auto"
+dtype: "float32"
+
+seeds:
+  train: 1001
+  lower_bound: 2002
+  upper_bound: 3003
+
+training:
+  steps_per_network: "3000 + d"
+  batch_size: 8192
+  lr: 0.001
+  hidden_dims: null  # null defaults to [d + 40] (I=2, q1=d+40 in paper)
+
+lower_bound:
+  k_l: 4096000
+  batch_size: 131072
+
+upper_bound:
+  k_u: 1024
+  j: 16384
+  chunk_outer: 64
+  chunk_inner: 1024
