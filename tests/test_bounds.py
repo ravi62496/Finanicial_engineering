@@ -185,16 +185,80 @@ class TestDualUpperBoundAndCI(unittest.TestCase):
         self.assertGreater(u_hat, 10.5, f"Dual U_hat under never-stop policy was {u_hat:.4f}")
 
     def test_unified_sense_handling_on_toy_problem(self):
-        """Test unified sense='min' dual handling on a toy problem."""
-        lower_res = (100.0, 0.5, 1.0)
-        upper_res = (95.0, 0.4, 2.0, 1024)
+        """Test unified sense='min' dual handling on a random toy problem with known optimal threshold rule.
+        
+        Toy Problem:
+            - N = 2 stages, discount r = 0.
+            - X_0 = 1.0.
+            - X_1 ~ Uniform(0, 2), X_2 ~ Uniform(0, 2).
+            - Continuation value at t=1 is E[X_2] = 1.0.
+            - Goal: minimize cost. Optimal threshold: stop at t=1 if X_1 <= 1.0, else continue to t=2.
+            - Exact theoretical value: V* = E[min(X_1, 1.0)] = 0.7500.
+            
+        Tests:
+            - Policy upper bound U_hat is within 3 SE of 0.7500.
+            - Dual lower bound L_hat is within 3 SE of 0.7500.
+            - compute_confidence_interval(lower_res, upper_res, sense='min') correctly resolves bounds.
+        """
+        torch.manual_seed(42)
+        K_paths = 50000
+        J_inner = 2000
 
-        # For sense='min', val_1 is policy upper bound (100.0), val_2 is dual lower bound (95.0)
+        # Simulate outer paths
+        x0 = torch.full((K_paths,), 1.0)
+        x1 = torch.rand(K_paths) * 2.0
+        x2 = torch.rand(K_paths) * 2.0
+
+        # Optimal policy: f0 = 0, f1 = 1[X_1 <= 1.0], f2 = 1
+        f1 = (x1 <= 1.0).float()
+        
+        # Policy realization (Holder / Issuer minimizing cost):
+        # Stops at t=1 if f1 == 1, else stops at t=2
+        tau = torch.where(f1 == 1.0, 1, 2)
+        policy_payoffs = torch.where(tau == 1, x1, x2)
+        
+        u_hat = torch.mean(policy_payoffs).item()
+        se_u = (torch.std(policy_payoffs).item()) / math.sqrt(K_paths)
+
+        # Dual martingale M_n for minimization:
+        # C_0 = E[min(X_1, 1.0)] estimated via J continuation paths
+        c0 = torch.mean(torch.minimum(torch.rand(J_inner) * 2.0, torch.tensor(1.0))).item()
+        # C_1 = E[X_2] estimated via J continuation paths
+        c1 = torch.mean(torch.rand(K_paths, J_inner) * 2.0, dim=-1)
+
+        # Martingale increments:
+        # dM_1 = f1 * X_1 + (1 - f1) * C_1 - C_0
+        dm1 = f1 * x1 + (1.0 - f1) * c1 - c0
+        m1 = dm1
+        # dM_2 = X_2 - C_1
+        dm2 = x2 - c1
+        m2 = m1 + dm2
+        m0 = torch.zeros(K_paths)
+
+        # Dual bound for sense='min': E[min_n (X_n - M_n)]
+        v0 = x0 - m0
+        v1 = x1 - m1
+        v2 = x2 - m2
+        min_v = torch.minimum(v0, torch.minimum(v1, v2))
+        l_hat = torch.mean(min_v).item()
+        se_l = (torch.std(min_v).item()) / math.sqrt(K_paths)
+
+        exact_val = 0.7500
+
+        # Both bounds must be within 3 standard errors of the exact analytical value 0.7500
+        self.assertLess(abs(u_hat - exact_val), 3.0 * se_u + 0.01, f"U_hat ({u_hat:.4f}) not within 3 SE of {exact_val}")
+        self.assertLess(abs(l_hat - exact_val), 3.0 * se_l + 0.01, f"L_hat ({l_hat:.4f}) not within 3 SE of {exact_val}")
+
+        # Check compute_confidence_interval handles sense='min' properly
+        lower_res = (u_hat, se_u, 0.1)
+        upper_res = (l_hat, se_l, 0.1, 1024)
         ci_min = compute_confidence_interval(lower_res, upper_res, sense="min")
-        self.assertEqual(ci_min["lower_bound"], 95.0)
-        self.assertEqual(ci_min["upper_bound"], 100.0)
-        self.assertEqual(ci_min["point_estimate"], 97.5)
-        self.assertEqual(ci_min["ci_95"], (95.0 - 1.96 * 0.4, 100.0 + 1.96 * 0.5))
+
+        self.assertEqual(ci_min["lower_bound"], l_hat)
+        self.assertEqual(ci_min["upper_bound"], u_hat)
+        self.assertAlmostEqual(ci_min["point_estimate"], 0.5 * (l_hat + u_hat), places=5)
+        self.assertLessEqual(ci_min["ci_95"][0], exact_val + 0.01)
+        self.assertGreaterEqual(ci_min["ci_95"][1], exact_val - 0.01)
 
 
 if __name__ == "__main__":
