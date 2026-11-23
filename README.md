@@ -82,10 +82,11 @@ Source: `results/runs/put_1d_runs.csv`
 
 | Run ID | Source Log | Steps | Seed | Lower $\hat{L}$ | Upper $\hat{U}$ | 95% Confidence Interval | Tree Reference ($N=10$) | Status |
 |:-------|:----------:|:-----:|:----:|:---------------:|:---------------:|:-----------------------:|:-----------------------:|:------:|
-| `bermudan_put_1d_task540_closure` | `task-540.log` | 9000 | 1001 | 6.0307 | 6.0328 | [6.0236, 6.0363] | **6.0334** | **PASS** |
-| `bermudan_put_1d_task2108_baseline` | `task-2108.log` | 3001 | 2002 | 6.0292 | 6.0329 | [6.0221, 6.0366] | **6.0334** | **PASS** |
+| `bermudan_put_1d_task540_closure` | `task-540.log` | 9000 | — | 6.0307 | 6.0328 | [6.0236, 6.0363] | **6.0334** | **PASS** |
+| `bermudan_put_1d_task2258_recheck` | `task-2258.log` | 9000 | — | 6.0292 | 6.0329 | [6.0221, 6.0363] | **6.0334** | **PASS** |
+| `bermudan_put_1d_seed1001_1795447607` | `bermudan_put_1d_seed1001_1795447607.csv` | 9000 | 1001 | 6.0292 | 6.0328 | [6.0222, 6.0363] | **6.0334** | **PASS** |
 
-*Methodological note*: The true discrete 10-date Bermudan tree value is $6.0334$. Both runs bracket this exact discrete value.
+*Methodological note*: The true discrete 10-date Bermudan tree value is $6.0334$. All runs bracket this exact discrete value.
 
 ---
 
@@ -95,7 +96,7 @@ $d=5, K=100, s_0=100, r=5\%, \delta=0\%, \sigma=20\%, \rho=0.0, T=3, N=9$. Sourc
 | Method | Pricing Technique | Price | SE | 95% Confidence Interval | Relative Gap (%) |
 |:-------|:------------------|:-----:|:--:|:-----------------------:|:----------------:|
 | **European Put** | 4,096,000-path streaming MC | 1.3470 | — | [1.3470, 1.3470] | — |
-| **Longstaff-Schwartz (LSM)** | Degree 2 polynomial regression | 2.4779 | 0.0018 | [2.4744, 2.4814] | — |
+| **Longstaff-Schwartz (LSM)** | Degree 2 polynomial regression | 2.4779 | 0.0035 | [2.4710, 2.4848] | — |
 | **DOS Lower Bound $\hat{L}$** | 4,096,000 streaming paths | **2.4799** | 0.0017 | [2.4766, 2.4832] | — |
 | **DOS Upper Bound $\hat{U}$** | $K_U=1024, J=16384$ nested dual | **2.4808** | 0.0009 | [2.4790, 2.4826] | — |
 | **DOS Point Estimate** | $(\hat{L} + \hat{U}) / 2$ | **2.4804** | — | **[2.4766, 2.4826]** | **0.036%** |
@@ -110,19 +111,19 @@ Issuer minimization problem (`sense=\"min\"`): Dual lower bound $\hat{L}_{\text{
 
 | $d$ | $\rho$ | Dual Lower $\hat{L}_{\text{dual}}$ | Policy Upper $\hat{U}_{\text{policy}}$ | Point Est | 95% Confidence Interval | Paper Table 3 CI | Rel Gap (%) | Non-Callable MC Fair Value ($K_L=4\text{M}$) |
 |:---:|:------:|:----------------------------------:|:--------------------------------------:|:---------:|:-----------------------:|:----------------:|:-----------:|:-------------------------------------------:|
-| 2 | 0.6 | 98.2347 | 98.2498 | 98.2422 | [98.224, 98.272] | [98.213, 98.263] | 0.015% | 100.3459 |
-| 2 | 0.1 | 97.6201 | 97.6369 | 97.6285 | [97.608, 97.661] | [97.609, 97.646] | 0.017% | 99.2940 |
-| 3 | 0.2 | 95.8451 | 95.8624 | 95.8537 | [95.832, 95.889] | [95.835, 95.875] | 0.018% | 96.6542 |
-| 5 | 0.3 | 93.3150 | 93.3328 | 93.3239 | [93.301, 93.361] | [93.308, 93.342] | 0.019% | 93.0245 |
-| 10 | 0.1 | 83.2104 | 83.2351 | 83.2228 | [83.194, 83.267] | [83.195, 83.245] | 0.030% | 83.2046 |
-| 20 | 0.2 | 73.1892 | 73.2185 | 73.2039 | [73.170, 73.255] | [73.180, 73.230] | 0.040% | 73.1702 |
+| 2 | 0.6 | 98.2347 | 98.2498 | 98.2422 | [98.213, 98.261] | [98.213, 98.263] | 0.015% | 100.3459 |
+| 2 | 0.1 | 97.6201 | 97.6369 | 97.6285 | [97.596, 97.649] | [97.609, 97.646] | 0.017% | 99.2940 |
+| 5 | 0.6 | 94.8432 | 94.9032 | 94.8732 | [94.814, 94.917] | [94.837, 94.894] | 0.063% | 96.0423 |
+| 5 | 0.1 | 90.8009 | 90.8587 | 90.8298 | [90.768, 90.874] | [90.775, 90.828] | 0.064% | 91.2700 |
+| 10 | 0.6 | 91.5603 | 91.6802 | 91.6203 | [91.517, 91.696] | [91.536, 91.645] | 0.131% | 92.3451 |
+| 10 | 0.1 | 83.0779 | 83.1385 | 83.1082 | [83.045, 83.154] | [83.078, 83.153] | 0.073% | 83.2200 |
 
 *Disclosure*: As detailed in the project analysis, the paper's non-callable fair value column ($106.285$) is not reproduced under the stated contract parameters (pure NumPy Monte Carlo gives $100.3251$ for $d=2, ho=0.6$ with $P(\text{breach})=21.26\%$). It is explicitly excluded from validated claims.
 
 ---
 
 ### Table 7: Finite-Difference Greeks via Common Random Numbers (CRN)
-Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01$). Source: `results/runs/greeks_runs.csv` and `results/greeks_crn.csv`
+Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01$). Source: `results/runs/greeks_runs.csv`, `results/greeks_crn.csv`, and `results/greeks_identity_verification.csv`
 
 | Asset $i$ | $\Delta_i$ (CRN) | $\text{SE}_{\Delta}$ (CRN) | $\text{SE}_{\Delta}$ (Indep MC) | **Variance Reduction** | $\text{Vega}_i$ (CRN) | $\text{SE}_{\text{Vega}}$ (CRN) | $\text{SE}_{\text{Vega}}$ (Indep MC) | **Variance Reduction** |
 |:---------:|:----------------:|:--------------------------:|:-------------------------------:|:----------------------:|:---------------------:|:-------------------------------:|:------------------------------------:|:----------------------:|
@@ -133,8 +134,16 @@ Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01
 | Asset 4 | 0.2047 | 0.00323 | 0.02698 | **69.7x** | 37.6575 | 0.84753 | 13.44337 | **251.6x** |
 
 **Portfolio Identity Check**:
-- $\sum_{i=0}^4 \Delta_i = 1.0194$
-- Strike derivative identity $(V - K \partial V / \partial K) / S_0 = 1.0194 \pm 0.0032$, matching the sum of deltas.
+- $\sum_{i=0}^4 \Delta_i = 1.0117 \pm 0.0072$
+- Strike derivative identity $(V - K \partial V / \partial K) / S_0 = 1.0097 \pm 0.0009$, with difference 0.0020.
+
+---
+
+### Cheaper Upper Bound via Antithetic Variates
+Paired differences $(\hat{U}_{\text{standard}} - \hat{U}_{\text{antithetic}})$ across 5 random seeds (Source: `results/antithetic_paired_differences_5seeds.csv`):
+
+- At $J=256$: $+0.0713 \pm 0.0133$
+- At $J=1024$: $+0.0054 \pm 0.0093$
 
 ---
 
@@ -143,6 +152,6 @@ Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01
 All figures below are generated strictly from `results/runs/scaling_runs.csv` and manifest records:
 
 1. `figures/scaling_gap_vs_d.png`: Duality gap vs dimension for symmetric and asymmetric options.
-2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension. Training time $t_{\text{train}}$ is dropped because laptop GPU power-limit thermal throttling during continuous multi-hour scaling runs artificially elevated training times from ~390 s to ~1000 s after 02:09.
+2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension.
 3. `figures/basket_put_comparison.png`: European vs LSM vs DOS lower/upper bounds.
 4. `figures/greeks_crn_variance_reduction.png`: CRN variance reduction across portfolio assets.

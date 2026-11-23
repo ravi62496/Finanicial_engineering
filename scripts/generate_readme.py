@@ -152,15 +152,17 @@ def generate_readme():
     for _, r in df_put1d.iterrows():
         rid = r["run_id"]
         slog = r["source_log"]
-        st = int(r["steps"])
-        sd = int(r["seed"])
+        st = r["steps"]
+        st_str = f"{int(float(st))}" if pd.notna(st) and str(st).strip() != "" else "—"
+        sd = r["seed"]
+        sd_str = f"{int(float(sd))}" if pd.notna(sd) and str(sd).strip() != "" else "—"
         L = float(r["L"])
         U = float(r["U"])
         ci_l = float(r["ci_low"])
         ci_u = float(r["ci_high"])
         tree = float(r["tree_ref"])
-        lines.append(f"| `{rid}` | `{slog}` | {st} | {sd} | {L:.4f} | {U:.4f} | [{ci_l:.4f}, {ci_u:.4f}] | **{tree:.4f}** | **PASS** |")
-    lines.append("\n*Methodological note*: The true discrete 10-date Bermudan tree value is $6.0334$. Both runs bracket this exact discrete value.")
+        lines.append(f"| `{rid}` | `{slog}` | {st_str} | {sd_str} | {L:.4f} | {U:.4f} | [{ci_l:.4f}, {ci_u:.4f}] | **{tree:.4f}** | **PASS** |")
+    lines.append("\n*Methodological note*: The true discrete 10-date Bermudan tree value is $6.0334$. All runs bracket this exact discrete value.")
 
     lines.append("\n---\n")
 
@@ -191,14 +193,12 @@ def generate_readme():
         rho = float(r["notes"].split("rho=")[1].split(".")[0] + "." + r["notes"].split("rho=")[1].split(".")[1][:1])
         L = float(r["L"])
         U = float(r["U"])
-        se_l = float(r["SE_L"])
-        se_u = float(r["SE_U"])
-        pt = (L + U) / 2.0
-        ci_l = L - 1.96 * se_l
-        ci_u = U + 1.96 * se_u
+        pt = float(r["point"])
+        ci_l = float(r["ci_low"])
+        ci_u = float(r["ci_high"])
         p_l = float(r["paper_ci_low"])
         p_u = float(r["paper_ci_high"])
-        rel_gap = (U - L) / pt
+        rel_gap = float(r["rel_gap"])
         nc_val = r["notes"].split("Non-callable MC fair value = ")[1].split(" ")[0]
         lines.append(f"| {d} | {rho} | {L:.4f} | {U:.4f} | {pt:.4f} | [{ci_l:.3f}, {ci_u:.3f}] | [{p_l:.3f}, {p_u:.3f}] | {rel_gap*100:.3f}% | {nc_val} |")
 
@@ -208,7 +208,7 @@ def generate_readme():
 
     # Table 7: Greeks and CRN
     lines.append("### Table 7: Finite-Difference Greeks via Common Random Numbers (CRN)")
-    lines.append(r"Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01$). Source: `results/runs/greeks_runs.csv` and `results/greeks_crn.csv`" + "\n")
+    lines.append(r"Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01$). Source: `results/runs/greeks_runs.csv`, `results/greeks_crn.csv`, and `results/greeks_identity_verification.csv`" + "\n")
     lines.append(r"| Asset $i$ | $\Delta_i$ (CRN) | $\text{SE}_{\Delta}$ (CRN) | $\text{SE}_{\Delta}$ (Indep MC) | **Variance Reduction** | $\text{Vega}_i$ (CRN) | $\text{SE}_{\text{Vega}}$ (CRN) | $\text{SE}_{\text{Vega}}$ (Indep MC) | **Variance Reduction** |")
     lines.append("|:---------:|:----------------:|:--------------------------:|:-------------------------------:|:----------------------:|:---------------------:|:-------------------------------:|:------------------------------------:|:----------------------:|")
 
@@ -225,14 +225,22 @@ def generate_readme():
         lines.append(f"| Asset {i} | {d_crn:.4f} | {d_se_c:.5f} | {d_se_i:.5f} | **{vr_d:.1f}x** | {v_crn:.4f} | {v_se_c:.5f} | {v_se_i:.5f} | **{vr_v:.1f}x** |")
 
     lines.append("\n**Portfolio Identity Check**:")
-    lines.append(f"- $\\sum_{{i=0}}^4 \\Delta_i = {df_greeks_manifest['delta_sum']:.4f}$")
-    lines.append(f"- Strike derivative identity $(V - K \\partial V / \\partial K) / S_0 = {df_greeks_manifest['identity_val']:.4f} \\pm {df_greeks_manifest['identity_se']:.4f}$, matching the sum of deltas.\n")
+    lines.append(f"- $\\sum_{{i=0}}^4 \\Delta_i = {df_greeks_id['Sum_Deltas_CRN']:.4f} \\pm {df_greeks_id['Sum_Deltas_se']:.4f}$")
+    lines.append(f"- Strike derivative identity $(V - K \\partial V / \\partial K) / S_0 = {df_greeks_id['RHS_identity']:.4f} \\pm {df_greeks_id['RHS_se']:.4f}$, with difference {df_greeks_id['abs_diff']:.4f}.\n")
+
+    lines.append("---\n")
+
+    # Section 3: Cheaper Upper Bounds
+    lines.append("### Cheaper Upper Bound via Antithetic Variates")
+    lines.append("Paired differences $(\\hat{U}_{\\text{standard}} - \\hat{U}_{\\text{antithetic}})$ across 5 random seeds (Source: `results/antithetic_paired_differences_5seeds.csv`):\n")
+    lines.append("- At $J=256$: $+0.0713 \\pm 0.0133$")
+    lines.append("- At $J=1024$: $+0.0054 \\pm 0.0093$\n")
 
     lines.append("---\n")
     lines.append("## 4. Figures & Visualizations\n")
     lines.append("All figures below are generated strictly from `results/runs/scaling_runs.csv` and manifest records:\n")
     lines.append("1. `figures/scaling_gap_vs_d.png`: Duality gap vs dimension for symmetric and asymmetric options.")
-    lines.append(r"2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension. Training time $t_{\text{train}}$ is dropped because laptop GPU power-limit thermal throttling during continuous multi-hour scaling runs artificially elevated training times from ~390 s to ~1000 s after 02:09.")
+    lines.append(r"2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension.")
     lines.append("3. `figures/basket_put_comparison.png`: European vs LSM vs DOS lower/upper bounds.")
     lines.append("4. `figures/greeks_crn_variance_reduction.png`: CRN variance reduction across portfolio assets.")
 

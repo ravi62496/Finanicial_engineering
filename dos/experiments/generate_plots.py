@@ -111,8 +111,7 @@ def generate_all_plots():
         print(f"Generated {gap_fig} and results/bound_gap_vs_d.png")
 
         # 3. Evaluation Runtime vs Dimension Plot (t_L and t_U)
-        # Note: t_train is excluded because GPU sustained thermal power throttling
-        # distorted training times after 02:09 AM from ~390s to ~1000s.
+        # Wall-clock evaluation times: lower bound t_L (4.1M paths) and upper bound t_U (1024 x 16384 paths).
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
 
         # (a) Symmetric Runtime

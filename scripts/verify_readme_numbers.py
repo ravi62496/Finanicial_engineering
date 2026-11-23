@@ -277,13 +277,26 @@ def verify_readme_mapping():
         
         # Col 1: Source log
         slog = row[1].replace("`", "").strip()
-        if slog != r["source_log"]:
+        if slog != str(r["source_log"]).strip():
             raise VerificationFailure(f"Table 4: Source log mismatch for {rid}: {slog} vs {r['source_log']}")
         checks_passed += 1
-        # Col 2: Steps (exact)
-        check_val(t4_title, row_id, "Steps", row[2], float(r["steps"]), tol=0.1); checks_passed += 1
-        # Col 3: Seed (exact)
-        check_val(t4_title, row_id, "Seed", row[3], float(r["seed"]), tol=0.1); checks_passed += 1
+        
+        # Col 2: Steps
+        if row[2] != "—":
+            check_val(t4_title, row_id, "Steps", row[2], float(r["steps"]), tol=0.1); checks_passed += 1
+        else:
+            if pd.notna(r["steps"]) and str(r["steps"]).strip() != "":
+                raise VerificationFailure(f"Table 4: Expected blank steps for {rid}, got {r['steps']}")
+            checks_passed += 1
+            
+        # Col 3: Seed
+        if row[3] != "—":
+            check_val(t4_title, row_id, "Seed", row[3], float(r["seed"]), tol=0.1); checks_passed += 1
+        else:
+            if pd.notna(r["seed"]) and str(r["seed"]).strip() != "":
+                raise VerificationFailure(f"Table 4: Expected blank seed for {rid}, got {r['seed']}")
+            checks_passed += 1
+            
         # Col 4: Lower L (tol 1e-4)
         check_val(t4_title, row_id, "Lower L", row[4], float(r["L"]), tol=1e-4); checks_passed += 1
         # Col 5: Upper U (tol 1e-4)
@@ -357,11 +370,10 @@ def verify_readme_mapping():
         r = csv_sub.iloc[0]
         
         L, U = float(r["L"]), float(r["U"])
-        se_l, se_u = float(r["SE_L"]), float(r["SE_U"])
-        pt = (L + U) / 2.0
-        ci_l, ci_u = L - 1.96 * se_l, U + 1.96 * se_u
+        pt = float(r["point"])
+        ci_l, ci_u = float(r["ci_low"]), float(r["ci_high"])
         p_l, p_u = float(r["paper_ci_low"]), float(r["paper_ci_high"])
-        rel_gap_pct = (U - L) / pt * 100.0
+        rel_gap_pct = float(r["rel_gap"]) * 100.0
         nc_val = float(r["notes"].split("Non-callable MC fair value = ")[1].split(" ")[0])
         
         # Col 2: Dual Lower L (tol 1e-4)
@@ -415,28 +427,54 @@ def verify_readme_mapping():
         check_val(t7_title, row_id, "Vega VR Ratio", str(vr_v), float(r["vega_variance_reduction_ratio"]), tol=0.1); checks_passed += 1
 
     # -------------------------------------------------------------
-    # Portfolio Identity Claims (greeks_runs.csv)
+    # Portfolio Identity Claims (greeks_identity_verification.csv)
     # -------------------------------------------------------------
     print("Verifying Portfolio Identity Claims...")
-    delta_sum_match = re.search(r"\\sum_\{i=0\}\^4 \\Delta_i\s*=\s*([0-9]+\.[0-9]+)", text)
+    df_greeks_id = pd.read_csv(results_dir / "greeks_identity_verification.csv").iloc[0]
+    
+    delta_sum_match = re.search(r"\\sum_\{i=0\}\^4 \\Delta_i\s*=\s*([0-9]+\.[0-9]+)\s*\\pm\s*([0-9]+\.[0-9]+)", text)
     if not delta_sum_match:
         raise VerificationFailure("Could not find sum of deltas line in README.md")
     readme_delta_sum = float(delta_sum_match.group(1))
-    exp_delta_sum = float(df_greeks_manifest["delta_sum"])
-    if abs(readme_delta_sum - exp_delta_sum) > 1e-4:
-        raise VerificationFailure(f"Delta sum mismatch: {readme_delta_sum} vs {exp_delta_sum}")
-    checks_passed += 1
+    readme_delta_se = float(delta_sum_match.group(2))
+    exp_delta_sum = float(df_greeks_id["Sum_Deltas_CRN"])
+    exp_delta_se = float(df_greeks_id["Sum_Deltas_se"])
+    if abs(readme_delta_sum - exp_delta_sum) > 1e-4 or abs(readme_delta_se - exp_delta_se) > 1e-4:
+        raise VerificationFailure(f"Delta sum mismatch: {readme_delta_sum} +/- {readme_delta_se} vs {exp_delta_sum} +/- {exp_delta_se}")
+    checks_passed += 2
     
     id_match = re.search(r"\\partial K\)\s*/\s*S_0\s*=\s*([0-9]+\.[0-9]+)\s*\\pm\s*([0-9]+\.[0-9]+)", text)
     if not id_match:
         raise VerificationFailure("Could not find strike derivative identity line in README.md")
     readme_id_val = float(id_match.group(1))
     readme_id_se = float(id_match.group(2))
-    exp_id_val = float(df_greeks_manifest["identity_val"])
-    exp_id_se = float(df_greeks_manifest["identity_se"])
+    exp_id_val = float(df_greeks_id["RHS_identity"])
+    exp_id_se = float(df_greeks_id["RHS_se"])
     if abs(readme_id_val - exp_id_val) > 1e-4 or abs(readme_id_se - exp_id_se) > 1e-4:
         raise VerificationFailure(f"Strike derivative identity mismatch: {readme_id_val} vs {exp_id_val}")
     checks_passed += 2
+
+    # -------------------------------------------------------------
+    # Antithetic Paired Differences Claims (antithetic_paired_differences_5seeds.csv)
+    # -------------------------------------------------------------
+    print("Verifying Antithetic Paired Differences Claims...")
+    df_bias = pd.read_csv(results_dir / "antithetic_paired_differences_5seeds.csv")
+    
+    for _, r_bias in df_bias.iterrows():
+        j_val = int(r_bias["J"])
+        exp_mean = float(r_bias["mean_paired_diff"])
+        exp_se = float(r_bias["se_paired_diff"])
+        
+        # Regex for J pattern in README
+        pattern = rf"At\s*\$J={j_val}\$:\s*\$?[\+]?([0-9]+\.[0-9]+)\s*\\pm\s*([0-9]+\.[0-9]+)"
+        m_bias = re.search(pattern, text)
+        if not m_bias:
+            raise VerificationFailure(f"Could not find antithetic claim for J={j_val} in README.md")
+        act_mean = float(m_bias.group(1))
+        act_se = float(m_bias.group(2))
+        if abs(act_mean - exp_mean) > 1e-4 or abs(act_se - exp_se) > 1e-4:
+            raise VerificationFailure(f"Antithetic mismatch for J={j_val}: {act_mean} +/- {act_se} vs {exp_mean} +/- {exp_se}")
+        checks_passed += 2
     
     print(f"\nSUCCESS: All {checks_passed} table cells and claims strictly verified against underlying CSVs!")
     print("Tolerances applied:")
