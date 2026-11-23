@@ -143,6 +143,6 @@ Bump-and-reprice finite differences across 262,144 paths ($h_{\text{rel}} = 0.01
 All figures below are generated strictly from `results/runs/scaling_runs.csv` and manifest records:
 
 1. `figures/scaling_gap_vs_d.png`: Duality gap vs dimension for symmetric and asymmetric options.
-2. `figures/runtime_vs_d.png`: Wall-clock training and bounding times vs dimension on idle GPU.
+2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension. Training time $t_{\text{train}}$ is dropped because laptop GPU power-limit thermal throttling during continuous multi-hour scaling runs artificially elevated training times from ~390 s to ~1000 s after 02:09.
 3. `figures/basket_put_comparison.png`: European vs LSM vs DOS lower/upper bounds.
 4. `figures/greeks_crn_variance_reduction.png`: CRN variance reduction across portfolio assets.

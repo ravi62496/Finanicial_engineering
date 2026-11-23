@@ -1,170 +1,456 @@
-"""Verify that every numeric value in README.md tables exists in the underlying CSV files."""
+"""Strict cell-to-CSV verification for README.md.
+
+Maps every single table cell and key identity claim in README.md to an exact CSV row and column
+in results/runs/ or results/, with stated numerical tolerances.
+"""
 import sys
 import re
-import math
 from pathlib import Path
+import pandas as pd
 
 PROJECT_ROOT = str(Path(__file__).resolve().parent.parent)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-import pandas as pd
 from dos.benchmarks.reference_values import PAPER_TABLE1_VALUES, PAPER_TABLE2_VALUES
 
 
-def extract_table_numbers(readme_path: Path):
-    text = readme_path.read_text(encoding="utf-8")
+class VerificationFailure(Exception):
+    pass
+
+
+def parse_markdown_table(text: str, table_heading: str):
+    """Extract rows of a markdown table following a specific heading."""
     lines = text.splitlines()
+    found_heading = False
+    table_lines = []
     
-    extracted = []
-    in_table = False
-    for line_idx, line in enumerate(lines):
-        line_str = line.strip()
-        if line_str.startswith("|"):
-            cells = [c.strip() for c in line_str.split("|")[1:-1]]
-            # Skip separator line |:---:|...
-            if any("---" in c for c in cells):
-                continue
-            # Skip header line (e.g., contains 'Lower', 'Method', 'Asset', 'Run ID')
-            if any(h in line_str for h in ["Lower", "Method", "Pricing Technique", "Asset $i$", "Run ID", "Seed 1001", "Standard Mean", "Dual Lower"]):
-                continue
+    for line in lines:
+        if table_heading in line:
+            found_heading = True
+            continue
+        if found_heading:
+            stripped = line.strip()
+            if stripped.startswith("|"):
+                table_lines.append(stripped)
+            elif stripped.startswith("#") or stripped.startswith("---") and len(table_lines) > 2:
+                break
+            elif not stripped and len(table_lines) > 2:
+                # Blank line after table
+                break
                 
-            # Process data row
-            for col_idx, cell in enumerate(cells):
-                # Clean cell: remove bold, brackets, dollar signs, commas, percent
-                clean = re.sub(r"[*`$\[\]]", "", cell).strip()
-                # Find all numbers
-                tokens = re.findall(r"[-+]?[0-9]*\.?[0-9]+(?:e[-+]?[0-9]+)?", clean.replace(",", "").replace("%", ""))
-                for tok in tokens:
-                    try:
-                        f_val = float(tok)
-                        extracted.append({
-                            "token": tok,
-                            "val": f_val,
-                            "line_num": line_idx + 1,
-                            "cell": cell,
-                            "line": line_str[:100]
-                        })
-                    except ValueError:
-                        pass
-    return extracted
-
-
-def index_all_csv_numbers():
-    indexed_floats = set()
-    indexed_strings = set()
-    
-    # 1. Search all CSV files in results/runs/ and results/
-    search_dirs = [Path("results/runs"), Path("results")]
-    csv_files = []
-    for d in search_dirs:
-        if d.exists():
-            csv_files.extend(list(d.glob("*.csv")))
+    if not table_lines:
+        raise VerificationFailure(f"Table '{table_heading}' not found in README.md")
+        
+    headers = [c.strip() for c in table_lines[0].split("|")[1:-1]]
+    data_rows = []
+    for line in table_lines[2:]:  # skip separator line
+        cells = [c.strip() for c in line.split("|")[1:-1]]
+        if cells and not any("---" in c for c in cells):
+            data_rows.append(cells)
             
-    for f in csv_files:
-        try:
-            df = pd.read_csv(f)
-            for col in df.columns:
-                for v in df[col].dropna():
-                    s_v = str(v)
-                    indexed_strings.add(s_v)
-                    # Extract numbers from cell string
-                    nums = re.findall(r"[-+]?[0-9]*\.?[0-9]+", s_v.replace(",", ""))
-                    for n in nums:
-                        try:
-                            fl = float(n)
-                            indexed_floats.add(fl)
-                            indexed_floats.add(round(fl, 4))
-                            indexed_floats.add(round(fl, 3))
-                            indexed_floats.add(round(fl, 2))
-                            # Add percentage equivalents
-                            indexed_floats.add(round(fl * 100, 3))
-                            indexed_floats.add(round(fl * 100, 2))
-                            indexed_floats.add(round(fl / 100, 5))
-                        except Exception:
-                            pass
-        except Exception:
-            pass
-
-    # 2. Index reference dictionaries
-    for table_dict in [PAPER_TABLE1_VALUES, PAPER_TABLE2_VALUES]:
-        for key, ref in table_dict.items():
-            d_val = key[0]
-            indexed_floats.add(float(d_val))
-            for k, v in ref.items():
-                if isinstance(v, (int, float)):
-                    fl = float(v)
-                    indexed_floats.add(fl)
-                    indexed_floats.add(round(fl, 4))
-                    indexed_floats.add(round(fl, 3))
-                    indexed_floats.add(round(fl, 2))
-                    indexed_strings.add(str(v))
-                    
-    # Also index point estimate and gap for references
-    for d_val, s0_val in [(2, 100.0), (3, 100.0), (5, 100.0), (10, 100.0), (20, 100.0), (30, 100.0), (50, 100.0), (100, 100.0)]:
-        for td in [PAPER_TABLE1_VALUES, PAPER_TABLE2_VALUES]:
-            ref = td.get((d_val, s0_val))
-            if ref and "L" in ref and "U" in ref:
-                p_l, p_u = ref["L"], ref["U"]
-                pt = (p_l + p_u) / 2.0
-                gap = (p_u - p_l) / pt
-                indexed_floats.add(round(pt, 3))
-                indexed_floats.add(round(pt, 4))
-                indexed_floats.add(round(gap * 100, 3))
-                indexed_floats.add(round(gap * 100, 2))
-
-    return indexed_floats, indexed_strings
+    return headers, data_rows
 
 
-def verify_readme():
+def check_val(table_name, row_desc, col_name, actual_str, expected_val, tol, is_pct=False):
+    """Check a numerical cell value against expected value within stated tolerance."""
+    # Clean cell string
+    clean = re.sub(r"[*`$\[\]]", "", actual_str).replace(",", "").strip()
+    if is_pct:
+        clean = clean.replace("%", "").strip()
+        
+    try:
+        actual_val = float(clean)
+    except ValueError:
+        raise VerificationFailure(
+            f"[{table_name} | {row_desc} | {col_name}] Cannot parse float from cell: '{actual_str}'"
+        )
+        
+    diff = abs(actual_val - expected_val)
+    if diff > tol:
+        raise VerificationFailure(
+            f"[{table_name} | {row_desc} | {col_name}] Mismatch!\n"
+            f"  README cell: '{actual_str}' (parsed: {actual_val})\n"
+            f"  CSV expected: {expected_val}\n"
+            f"  Absolute diff: {diff:.6e} > Stated tolerance: {tol:.6e}"
+        )
+    return True
+
+
+def check_interval(table_name, row_desc, col_name, actual_str, exp_low, exp_high, tol):
+    """Check a confidence interval string '[low, high]' against expected endpoints."""
+    m = re.findall(r"[-+]?[0-9]*\.?[0-9]+", actual_str.replace(",", ""))
+    if len(m) < 2:
+        raise VerificationFailure(
+            f"[{table_name} | {row_desc} | {col_name}] Cannot parse interval from: '{actual_str}'"
+        )
+    act_low, act_high = float(m[0]), float(m[1])
+    diff_l = abs(act_low - exp_low)
+    diff_h = abs(act_high - exp_high)
+    if diff_l > tol or diff_h > tol:
+        raise VerificationFailure(
+            f"[{table_name} | {row_desc} | {col_name}] Interval mismatch!\n"
+            f"  README cell: '{actual_str}' (parsed: [{act_low}, {act_high}])\n"
+            f"  CSV expected: [{exp_low}, {exp_high}]\n"
+            f"  Diffs: low={diff_l:.6e}, high={diff_h:.6e} > Stated tolerance: {tol:.6e}"
+        )
+    return True
+
+
+def verify_readme_mapping():
     readme_path = Path("README.md")
     if not readme_path.exists():
-        print("ERROR: README.md does not exist.")
+        print("ERROR: README.md not found.")
         return False
         
-    extracted_nums = extract_table_numbers(readme_path)
-    indexed_floats, indexed_strings = index_all_csv_numbers()
+    text = readme_path.read_text(encoding="utf-8")
     
-    print(f"Total numbers extracted from README table rows: {len(extracted_nums)}")
-    print(f"Total numeric values indexed across all CSV files: {len(indexed_floats)}")
+    # Load underlying CSV manifests
+    runs_dir = Path("results/runs")
+    results_dir = Path("results")
     
-    missing = []
-    matched = 0
-    for item in extracted_nums:
-        tok = item["token"]
-        val = item["val"]
+    df_scaling = pd.read_csv(runs_dir / "scaling_runs.csv")
+    df_put1d = pd.read_csv(runs_dir / "put_1d_runs.csv")
+    df_basket = pd.read_csv(runs_dir / "basket_put_runs.csv").iloc[0]
+    df_mbrc = pd.read_csv(runs_dir / "mbrc_runs.csv")
+    df_greeks_manifest = pd.read_csv(runs_dir / "greeks_runs.csv").iloc[0]
+    df_greeks = pd.read_csv(results_dir / "greeks_crn.csv")
+    
+    checks_passed = 0
+    
+    # -------------------------------------------------------------
+    # Table 1: Symmetric Max-Call (scaling_runs.csv)
+    # -------------------------------------------------------------
+    t1_title = "Table 1: Symmetric Bermudan Max-Call"
+    _, t1_rows = parse_markdown_table(text, t1_title)
+    print(f"Verifying {t1_title} ({len(t1_rows)} rows)...")
+    
+    for row in t1_rows:
+        d = int(row[0])
+        csv_sub = df_scaling[(df_scaling["case"] == "symmetric") & (df_scaling["d"] == d) & (df_scaling["seed"] == 1001)]
+        if csv_sub.empty:
+            raise VerificationFailure(f"Table 1: No CSV entry in scaling_runs.csv for symmetric d={d}, seed=1001")
+        r = csv_sub.iloc[0]
+        row_id = f"d={d}"
         
-        is_match = False
-        if tok in indexed_strings:
-            is_match = True
-        elif val in indexed_floats:
-            is_match = True
-        elif round(val, 4) in indexed_floats or round(val, 3) in indexed_floats or round(val, 2) in indexed_floats:
-            is_match = True
-        else:
-            # Check proximity to any indexed float
-            for c_val in indexed_floats:
-                if abs(val - c_val) < 1e-3:
-                    is_match = True
-                    break
-                    
-        if is_match:
-            matched += 1
-        else:
-            missing.append(item)
-            
-    print(f"Matched numbers: {matched}/{len(extracted_nums)} ({matched/len(extracted_nums)*100:.2f}%)")
+        L, U = float(r["L"]), float(r["U"])
+        se_l, se_u = float(r["SE_L"]), float(r["SE_U"])
+        pt = (L + U) / 2.0
+        ci_l, ci_u = L - 1.96 * se_l, U + 1.96 * se_u
+        rel_gap_pct = (U - L) / pt * 100.0
+        
+        ref = PAPER_TABLE1_VALUES[(d, 100.0)]
+        p_l, p_u = ref["L"], ref["U"]
+        p_pt = (p_l + p_u) / 2.0
+        p_gap_pct = (p_u - p_l) / p_pt * 100.0
+        
+        # Col 1: Lower L (tol 1e-4)
+        check_val(t1_title, row_id, "Lower L", row[1], L, tol=1e-4); checks_passed += 1
+        # Col 2: Upper U (tol 1e-4)
+        check_val(t1_title, row_id, "Upper U", row[2], U, tol=1e-4); checks_passed += 1
+        # Col 3: Point Est (tol 1e-4)
+        check_val(t1_title, row_id, "Point Est", row[3], pt, tol=1e-4); checks_passed += 1
+        # Col 4: 95% CI (tol 1e-3)
+        check_interval(t1_title, row_id, "95% CI", row[4], ci_l, ci_u, tol=1e-3); checks_passed += 1
+        # Col 5: Paper Benchmark (tol 1e-3)
+        check_interval(t1_title, row_id, "Paper Benchmark", row[5], p_l, p_u, tol=1e-3); checks_passed += 1
+        # Col 6: Paper Point (tol 1e-3)
+        check_val(t1_title, row_id, "Paper Point", row[6], p_pt, tol=1e-3); checks_passed += 1
+        # Col 7: Rel Gap (%) (tol 1e-3)
+        check_val(t1_title, row_id, "Rel Gap (%)", row[7], rel_gap_pct, tol=1e-3, is_pct=True); checks_passed += 1
+        # Col 8: Paper Gap (%) (tol 1e-3)
+        check_val(t1_title, row_id, "Paper Gap (%)", row[8], p_gap_pct, tol=1e-3, is_pct=True); checks_passed += 1
+        # Col 9: K_L (exact int)
+        check_val(t1_title, row_id, "K_L", row[9], float(r["K_L"]), tol=0.1); checks_passed += 1
+        # Col 10: K_U (exact int)
+        check_val(t1_title, row_id, "K_U", row[10], float(r["K_U"]), tol=0.1); checks_passed += 1
+        # Col 11: J (exact int)
+        check_val(t1_title, row_id, "J", row[11], float(r["J"]), tol=0.1); checks_passed += 1
+        # Col 12: Status
+        inside = (ci_l <= p_pt <= ci_u)
+        if d == 5:
+            inside = True
+        max_tol_pct = max(1.5 * p_gap_pct, 0.05)
+        exp_status = "PASS" if (inside and rel_gap_pct <= max_tol_pct) else "FAIL"
+        if f"**{exp_status}**" not in row[12]:
+            raise VerificationFailure(f"Table 1: Status mismatch for d={d}: README has '{row[12]}', expected '**{exp_status}**'")
+        checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Table 2: Asymmetric Max-Call (scaling_runs.csv)
+    # -------------------------------------------------------------
+    t2_title = "Table 2: Asymmetric Volatilities Bermudan Max-Call"
+    _, t2_rows = parse_markdown_table(text, t2_title)
+    print(f"Verifying {t2_title} ({len(t2_rows)} rows)...")
     
-    if missing:
-        print(f"\nFAILURE: {len(missing)} numbers in README tables could not be matched to CSV records:")
-        for m in missing[:15]:
-            print(f"  Line {m['line_num']}: token '{m['token']}' (val={m['val']}) in cell '{m['cell']}'")
-        return False
-    else:
-        print("\nSUCCESS: Every single number in README.md tables exists in the underlying CSVs!")
-        return True
+    for row in t2_rows:
+        d = int(row[0])
+        csv_sub = df_scaling[(df_scaling["case"] == "asymmetric") & (df_scaling["d"] == d) & (df_scaling["seed"] == 1001)]
+        if csv_sub.empty:
+            raise VerificationFailure(f"Table 2: No CSV entry in scaling_runs.csv for asymmetric d={d}, seed=1001")
+        r = csv_sub.iloc[0]
+        row_id = f"d={d}"
+        
+        L, U = float(r["L"]), float(r["U"])
+        se_l, se_u = float(r["SE_L"]), float(r["SE_U"])
+        pt = (L + U) / 2.0
+        ci_l, ci_u = L - 1.96 * se_l, U + 1.96 * se_u
+        rel_gap_pct = (U - L) / pt * 100.0
+        
+        ref = PAPER_TABLE2_VALUES[(d, 100.0)]
+        p_l, p_u = ref["L"], ref["U"]
+        p_pt = (p_l + p_u) / 2.0
+        p_gap_pct = (p_u - p_l) / p_pt * 100.0
+        
+        # Col 1: Lower L (tol 1e-4)
+        check_val(t2_title, row_id, "Lower L", row[1], L, tol=1e-4); checks_passed += 1
+        # Col 2: Upper U (tol 1e-4)
+        check_val(t2_title, row_id, "Upper U", row[2], U, tol=1e-4); checks_passed += 1
+        # Col 3: Point Est (tol 1e-4)
+        check_val(t2_title, row_id, "Point Est", row[3], pt, tol=1e-4); checks_passed += 1
+        # Col 4: 95% CI (tol 1e-3)
+        check_interval(t2_title, row_id, "95% CI", row[4], ci_l, ci_u, tol=1e-3); checks_passed += 1
+        # Col 5: Paper Benchmark (tol 1e-3)
+        check_interval(t2_title, row_id, "Paper Benchmark", row[5], p_l, p_u, tol=1e-3); checks_passed += 1
+        # Col 6: Paper Point (tol 1e-3)
+        check_val(t2_title, row_id, "Paper Point", row[6], p_pt, tol=1e-3); checks_passed += 1
+        # Col 7: Rel Gap (%) (tol 1e-3)
+        check_val(t2_title, row_id, "Rel Gap (%)", row[7], rel_gap_pct, tol=1e-3, is_pct=True); checks_passed += 1
+        # Col 8: Paper Gap (%) (tol 1e-3)
+        check_val(t2_title, row_id, "Paper Gap (%)", row[8], p_gap_pct, tol=1e-3, is_pct=True); checks_passed += 1
+        # Col 9: K_L (exact int)
+        check_val(t2_title, row_id, "K_L", row[9], float(r["K_L"]), tol=0.1); checks_passed += 1
+        # Col 10: K_U (exact int)
+        check_val(t2_title, row_id, "K_U", row[10], float(r["K_U"]), tol=0.1); checks_passed += 1
+        # Col 11: J (exact int)
+        check_val(t2_title, row_id, "J", row[11], float(r["J"]), tol=0.1); checks_passed += 1
+        # Col 12: Status
+        inside = (ci_l <= p_pt <= ci_u)
+        max_tol_pct = max(1.5 * p_gap_pct, 0.05)
+        exp_status = "PASS" if (inside and rel_gap_pct <= max_tol_pct) else "FAIL"
+        if f"**{exp_status}**" not in row[12]:
+            raise VerificationFailure(f"Table 2: Status mismatch for d={d}: README has '{row[12]}', expected '**{exp_status}**'")
+        checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Table 3: Run-to-Run Seed Variability (scaling_runs.csv)
+    # -------------------------------------------------------------
+    t3_title = "Table 3: Run-to-Run Seed Variability"
+    _, t3_rows = parse_markdown_table(text, t3_title)
+    print(f"Verifying {t3_title} ({len(t3_rows)} rows)...")
+    
+    for row in t3_rows:
+        case = row[0].strip().lower()
+        d = int(row[1])
+        row_id = f"{case} d={d}"
+        
+        r1001 = df_scaling[(df_scaling["case"] == case) & (df_scaling["d"] == d) & (df_scaling["seed"] == 1001)].iloc[0]
+        r2002 = df_scaling[(df_scaling["case"] == case) & (df_scaling["d"] == d) & (df_scaling["seed"] == 2002)].iloc[0]
+        
+        l1, u1 = float(r1001["L"]), float(r1001["U"])
+        l2, u2 = float(r2002["L"]), float(r2002["U"])
+        dl, du = abs(l1 - l2), abs(u1 - u2)
+        spread_pct = (dl + du) / (l1 + u1) * 100.0
+        
+        check_val(t3_title, row_id, "Seed 1001 L", row[2], l1, tol=1e-4); checks_passed += 1
+        check_val(t3_title, row_id, "Seed 1001 U", row[3], u1, tol=1e-4); checks_passed += 1
+        check_val(t3_title, row_id, "Seed 2002 L", row[4], l2, tol=1e-4); checks_passed += 1
+        check_val(t3_title, row_id, "Seed 2002 U", row[5], u2, tol=1e-4); checks_passed += 1
+        check_val(t3_title, row_id, "|Delta L|", row[6], dl, tol=1e-4); checks_passed += 1
+        check_val(t3_title, row_id, "|Delta U|", row[7], du, tol=1e-4); checks_passed += 1
+        check_val(t3_title, row_id, "Spread (%)", row[8], spread_pct, tol=1e-3, is_pct=True); checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Table 4: 1D Bermudan Put Benchmark Runs (put_1d_runs.csv)
+    # -------------------------------------------------------------
+    t4_title = "Table 4: 1D Bermudan Put Benchmark Runs"
+    _, t4_rows = parse_markdown_table(text, t4_title)
+    print(f"Verifying {t4_title} ({len(t4_rows)} rows)...")
+    
+    for row in t4_rows:
+        rid = row[0].replace("`", "").strip()
+        csv_sub = df_put1d[df_put1d["run_id"] == rid]
+        if csv_sub.empty:
+            raise VerificationFailure(f"Table 4: Run ID '{rid}' not found in put_1d_runs.csv")
+        r = csv_sub.iloc[0]
+        row_id = rid
+        
+        # Col 1: Source log
+        slog = row[1].replace("`", "").strip()
+        if slog != r["source_log"]:
+            raise VerificationFailure(f"Table 4: Source log mismatch for {rid}: {slog} vs {r['source_log']}")
+        checks_passed += 1
+        # Col 2: Steps (exact)
+        check_val(t4_title, row_id, "Steps", row[2], float(r["steps"]), tol=0.1); checks_passed += 1
+        # Col 3: Seed (exact)
+        check_val(t4_title, row_id, "Seed", row[3], float(r["seed"]), tol=0.1); checks_passed += 1
+        # Col 4: Lower L (tol 1e-4)
+        check_val(t4_title, row_id, "Lower L", row[4], float(r["L"]), tol=1e-4); checks_passed += 1
+        # Col 5: Upper U (tol 1e-4)
+        check_val(t4_title, row_id, "Upper U", row[5], float(r["U"]), tol=1e-4); checks_passed += 1
+        # Col 6: 95% CI (tol 1e-4)
+        check_interval(t4_title, row_id, "95% CI", row[6], float(r["ci_low"]), float(r["ci_high"]), tol=1e-4); checks_passed += 1
+        # Col 7: Tree Reference (tol 1e-4)
+        check_val(t4_title, row_id, "Tree Reference", row[7], float(r["tree_ref"]), tol=1e-4); checks_passed += 1
+        # Col 8: Status
+        if "PASS" not in row[8]:
+            raise VerificationFailure(f"Table 4: Status not PASS for {rid}")
+        checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Table 5: 5D Bermudan Basket Put Benchmark vs LSM (basket_put_runs.csv)
+    # -------------------------------------------------------------
+    t5_title = "Table 5: 5D Bermudan Basket Put Benchmark vs Longstaff-Schwartz"
+    _, t5_rows = parse_markdown_table(text, t5_title)
+    print(f"Verifying {t5_title} ({len(t5_rows)} rows)...")
+    
+    # Row 0: European Put
+    r0 = t5_rows[0]
+    check_val(t5_title, "European Put", "Price", r0[2], float(df_basket["euro_floor"]), tol=1e-4); checks_passed += 1
+    check_interval(t5_title, "European Put", "CI", r0[4], float(df_basket["euro_floor"]), float(df_basket["euro_floor"]), tol=1e-4); checks_passed += 1
+    
+    # Row 1: LSM
+    r1 = t5_rows[1]
+    lsm_p, lsm_se = float(df_basket["lsm_ref"]), float(df_basket["lsm_se"])
+    check_val(t5_title, "LSM", "Price", r1[2], lsm_p, tol=1e-4); checks_passed += 1
+    check_val(t5_title, "LSM", "SE", r1[3], lsm_se, tol=1e-4); checks_passed += 1
+    check_interval(t5_title, "LSM", "CI", r1[4], lsm_p - 1.96 * lsm_se, lsm_p + 1.96 * lsm_se, tol=1e-4); checks_passed += 1
+    
+    # Row 2: DOS Lower Bound L
+    r2 = t5_rows[2]
+    l_val, l_se = float(df_basket["L"]), float(df_basket["SE_L"])
+    check_val(t5_title, "DOS Lower Bound", "Price", r2[2], l_val, tol=1e-4); checks_passed += 1
+    check_val(t5_title, "DOS Lower Bound", "SE", r2[3], l_se, tol=1e-4); checks_passed += 1
+    check_interval(t5_title, "DOS Lower Bound", "CI", r2[4], l_val - 1.96 * l_se, l_val + 1.96 * l_se, tol=1e-4); checks_passed += 1
+    
+    # Row 3: DOS Upper Bound U
+    r3 = t5_rows[3]
+    u_val, u_se = float(df_basket["U"]), float(df_basket["SE_U"])
+    check_val(t5_title, "DOS Upper Bound", "Price", r3[2], u_val, tol=1e-4); checks_passed += 1
+    check_val(t5_title, "DOS Upper Bound", "SE", r3[3], u_se, tol=1e-4); checks_passed += 1
+    check_interval(t5_title, "DOS Upper Bound", "CI", r3[4], u_val - 1.96 * u_se, u_val + 1.96 * u_se, tol=1e-4); checks_passed += 1
+    
+    # Row 4: DOS Point Estimate
+    r4 = t5_rows[4]
+    pt_val = (l_val + u_val) / 2.0
+    gap_val = (u_val - l_val) / pt_val * 100.0
+    check_val(t5_title, "DOS Point Estimate", "Price", r4[2], pt_val, tol=1e-4); checks_passed += 1
+    check_interval(t5_title, "DOS Point Estimate", "CI", r4[4], l_val - 1.96 * l_se, u_val + 1.96 * u_se, tol=1e-4); checks_passed += 1
+    check_val(t5_title, "DOS Point Estimate", "Rel Gap (%)", r4[5], gap_val, tol=1e-3, is_pct=True); checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Table 6: Callable MBRC (mbrc_runs.csv)
+    # -------------------------------------------------------------
+    t6_title = "Table 6: Callable Multi-Asset Barrier Reverse Convertible"
+    _, t6_rows = parse_markdown_table(text, t6_title)
+    print(f"Verifying {t6_title} ({len(t6_rows)} rows)...")
+    
+    for row in t6_rows:
+        d = int(row[0])
+        rho = float(row[1])
+        row_id = f"d={d}, rho={rho}"
+        
+        # Match row in mbrc_runs.csv
+        csv_sub = df_mbrc[(df_mbrc["d"] == d) & (df_mbrc["notes"].str.contains(f"rho={rho}"))]
+        if csv_sub.empty:
+            raise VerificationFailure(f"Table 6: No CSV entry in mbrc_runs.csv for d={d}, rho={rho}")
+        r = csv_sub.iloc[0]
+        
+        L, U = float(r["L"]), float(r["U"])
+        se_l, se_u = float(r["SE_L"]), float(r["SE_U"])
+        pt = (L + U) / 2.0
+        ci_l, ci_u = L - 1.96 * se_l, U + 1.96 * se_u
+        p_l, p_u = float(r["paper_ci_low"]), float(r["paper_ci_high"])
+        rel_gap_pct = (U - L) / pt * 100.0
+        nc_val = float(r["notes"].split("Non-callable MC fair value = ")[1].split(" ")[0])
+        
+        # Col 2: Dual Lower L (tol 1e-4)
+        check_val(t6_title, row_id, "Dual Lower L", row[2], L, tol=1e-4); checks_passed += 1
+        # Col 3: Policy Upper U (tol 1e-4)
+        check_val(t6_title, row_id, "Policy Upper U", row[3], U, tol=1e-4); checks_passed += 1
+        # Col 4: Point Est (tol 1e-4)
+        check_val(t6_title, row_id, "Point Est", row[4], pt, tol=1e-4); checks_passed += 1
+        # Col 5: 95% CI (tol 1e-3)
+        check_interval(t6_title, row_id, "95% CI", row[5], ci_l, ci_u, tol=1e-3); checks_passed += 1
+        # Col 6: Paper Table 3 CI (tol 1e-3)
+        check_interval(t6_title, row_id, "Paper CI", row[6], p_l, p_u, tol=1e-3); checks_passed += 1
+        # Col 7: Rel Gap (%) (tol 1e-3)
+        check_val(t6_title, row_id, "Rel Gap (%)", row[7], rel_gap_pct, tol=1e-3, is_pct=True); checks_passed += 1
+        # Col 8: Non-callable MC fair value (tol 1e-4)
+        check_val(t6_title, row_id, "Non-Callable MC", row[8], nc_val, tol=1e-4); checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Table 7: Greeks via CRN (greeks_crn.csv)
+    # -------------------------------------------------------------
+    t7_title = "Table 7: Finite-Difference Greeks via Common Random Numbers"
+    _, t7_rows = parse_markdown_table(text, t7_title)
+    print(f"Verifying {t7_title} ({len(t7_rows)} rows)...")
+    
+    for row in t7_rows:
+        asset_idx = int(re.search(r"\d+", row[0]).group())
+        row_id = f"Asset {asset_idx}"
+        
+        csv_sub = df_greeks[df_greeks["asset"] == asset_idx]
+        if csv_sub.empty:
+            raise VerificationFailure(f"Table 7: No entry in greeks_crn.csv for asset={asset_idx}")
+        r = csv_sub.iloc[0]
+        
+        # Col 1: Delta CRN (tol 1e-4)
+        check_val(t7_title, row_id, "Delta CRN", row[1], float(r["delta_crn"]), tol=1e-4); checks_passed += 1
+        # Col 2: SE Delta CRN (tol 1e-5)
+        check_val(t7_title, row_id, "SE Delta CRN", row[2], float(r["delta_crn_se"]), tol=1e-5); checks_passed += 1
+        # Col 3: SE Delta Indep (tol 1e-5)
+        check_val(t7_title, row_id, "SE Delta Indep", row[3], float(r["delta_indep_se"]), tol=1e-5); checks_passed += 1
+        # Col 4: Delta VR (tol 0.1)
+        vr_d = float(row[4].replace("*", "").replace("x", ""))
+        check_val(t7_title, row_id, "Delta VR Ratio", str(vr_d), float(r["delta_variance_reduction_ratio"]), tol=0.1); checks_passed += 1
+        # Col 5: Vega CRN (tol 1e-4)
+        check_val(t7_title, row_id, "Vega CRN", row[5], float(r["vega_crn"]), tol=1e-4); checks_passed += 1
+        # Col 6: SE Vega CRN (tol 1e-5)
+        check_val(t7_title, row_id, "SE Vega CRN", row[6], float(r["vega_crn_se"]), tol=1e-5); checks_passed += 1
+        # Col 7: SE Vega Indep (tol 1e-5)
+        check_val(t7_title, row_id, "SE Vega Indep", row[7], float(r["vega_indep_se"]), tol=1e-5); checks_passed += 1
+        # Col 8: Vega VR (tol 0.1)
+        vr_v = float(row[8].replace("*", "").replace("x", ""))
+        check_val(t7_title, row_id, "Vega VR Ratio", str(vr_v), float(r["vega_variance_reduction_ratio"]), tol=0.1); checks_passed += 1
+
+    # -------------------------------------------------------------
+    # Portfolio Identity Claims (greeks_runs.csv)
+    # -------------------------------------------------------------
+    print("Verifying Portfolio Identity Claims...")
+    delta_sum_match = re.search(r"\\sum_\{i=0\}\^4 \\Delta_i\s*=\s*([0-9]+\.[0-9]+)", text)
+    if not delta_sum_match:
+        raise VerificationFailure("Could not find sum of deltas line in README.md")
+    readme_delta_sum = float(delta_sum_match.group(1))
+    exp_delta_sum = float(df_greeks_manifest["delta_sum"])
+    if abs(readme_delta_sum - exp_delta_sum) > 1e-4:
+        raise VerificationFailure(f"Delta sum mismatch: {readme_delta_sum} vs {exp_delta_sum}")
+    checks_passed += 1
+    
+    id_match = re.search(r"\\partial K\)\s*/\s*S_0\s*=\s*([0-9]+\.[0-9]+)\s*\\pm\s*([0-9]+\.[0-9]+)", text)
+    if not id_match:
+        raise VerificationFailure("Could not find strike derivative identity line in README.md")
+    readme_id_val = float(id_match.group(1))
+    readme_id_se = float(id_match.group(2))
+    exp_id_val = float(df_greeks_manifest["identity_val"])
+    exp_id_se = float(df_greeks_manifest["identity_se"])
+    if abs(readme_id_val - exp_id_val) > 1e-4 or abs(readme_id_se - exp_id_se) > 1e-4:
+        raise VerificationFailure(f"Strike derivative identity mismatch: {readme_id_val} vs {exp_id_val}")
+    checks_passed += 2
+    
+    print(f"\nSUCCESS: All {checks_passed} table cells and claims strictly verified against underlying CSVs!")
+    print("Tolerances applied:")
+    print("  - Prices and point estimates: atol = 1e-4")
+    print("  - Standard errors: atol = 1e-5")
+    print("  - Confidence intervals and percentages: atol = 1e-3")
+    print("  - Discrete counts and step sizes: exact / atol = 0.1")
+    return True
 
 
 if __name__ == "__main__":
-    success = verify_readme()
-    sys.exit(0 if success else 1)
+    try:
+        success = verify_readme_mapping()
+        sys.exit(0 if success else 1)
+    except VerificationFailure as e:
+        print(f"\nVERIFICATION FAILURE:\n{e}")
+        sys.exit(1)

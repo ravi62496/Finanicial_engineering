@@ -110,34 +110,34 @@ def generate_all_plots():
         plt.close()
         print(f"Generated {gap_fig} and results/bound_gap_vs_d.png")
 
-        # 3. Runtime vs Dimension Plot
+        # 3. Evaluation Runtime vs Dimension Plot (t_L and t_U)
+        # Note: t_train is excluded because GPU sustained thermal power throttling
+        # distorted training times after 02:09 AM from ~390s to ~1000s.
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
 
         # (a) Symmetric Runtime
-        ax1.plot(df_sym["d"], df_sym["t_train"], "o-", color="#1f77b4", label="Training Time (s)", linewidth=2, markersize=7)
-        ax1.plot(df_sym["d"], df_sym["t_U"], "s-", color="#d62728", label="Upper Bound Time t_U (s)", linewidth=1.8, markersize=6)
-        ax1.plot(df_sym["d"], df_sym["t_L"], "^-", color="#2ca02c", label="Lower Bound Time t_L (s)", linewidth=1.5, markersize=5)
+        ax1.plot(df_sym["d"], df_sym["t_U"], "s-", color="#d62728", label="Upper Bound Time t_U (s) [K_U=1024, J=16k]", linewidth=2, markersize=7)
+        ax1.plot(df_sym["d"], df_sym["t_L"], "^-", color="#2ca02c", label="Lower Bound Time t_L (s) [K_L=4.1M]", linewidth=1.8, markersize=6)
         ax1.set_xscale("log")
         ax1.set_yscale("log")
         ax1.set_xticks([2, 3, 5, 10, 20, 30, 50, 100])
         ax1.get_xaxis().set_major_formatter(plt.ScalarFormatter())
         ax1.set_xlabel("Dimension d", fontsize=12)
-        ax1.set_ylabel("Wall-Clock Time (seconds, log scale)", fontsize=12)
-        ax1.set_title("Symmetric Runtime vs Dimension (RTX 3050 Laptop GPU)", fontsize=12, fontweight="bold")
+        ax1.set_ylabel("Evaluation Wall-Clock Time (seconds, log scale)", fontsize=12)
+        ax1.set_title("Symmetric Evaluation Time vs Dimension (t_L, t_U)", fontsize=12, fontweight="bold")
         ax1.grid(True, linestyle="--", alpha=0.5)
         ax1.legend(fontsize=10)
 
         # (b) Asymmetric Runtime
-        ax2.plot(df_asym["d"], df_asym["t_train"], "o-", color="#1f77b4", label="Training Time (s)", linewidth=2, markersize=7)
-        ax2.plot(df_asym["d"], df_asym["t_U"], "s-", color="#d62728", label="Upper Bound Time t_U (s)", linewidth=1.8, markersize=6)
-        ax2.plot(df_asym["d"], df_asym["t_L"], "^-", color="#2ca02c", label="Lower Bound Time t_L (s)", linewidth=1.5, markersize=5)
+        ax2.plot(df_asym["d"], df_asym["t_U"], "s-", color="#d62728", label="Upper Bound Time t_U (s) [K_U=1024, J=16k]", linewidth=2, markersize=7)
+        ax2.plot(df_asym["d"], df_asym["t_L"], "^-", color="#2ca02c", label="Lower Bound Time t_L (s) [K_L=4.1M]", linewidth=1.8, markersize=6)
         ax2.set_xscale("log")
         ax2.set_yscale("log")
         ax2.set_xticks([2, 3, 5, 10, 20, 30, 50, 100])
         ax2.get_xaxis().set_major_formatter(plt.ScalarFormatter())
         ax2.set_xlabel("Dimension d", fontsize=12)
-        ax2.set_ylabel("Wall-Clock Time (seconds, log scale)", fontsize=12)
-        ax2.set_title("Asymmetric Runtime vs Dimension (RTX 3050 Laptop GPU)", fontsize=12, fontweight="bold")
+        ax2.set_ylabel("Evaluation Wall-Clock Time (seconds, log scale)", fontsize=12)
+        ax2.set_title("Asymmetric Evaluation Time vs Dimension (t_L, t_U)", fontsize=12, fontweight="bold")
         ax2.grid(True, linestyle="--", alpha=0.5)
         ax2.legend(fontsize=10)
 
@@ -146,7 +146,7 @@ def generate_all_plots():
         plt.savefig(rt_fig, dpi=200)
         plt.savefig(results_dir / "runtime_vs_d.png", dpi=200)
         plt.close()
-        print(f"Generated {rt_fig} and results/runtime_vs_d.png")
+        print(f"Generated {rt_fig} and results/runtime_vs_d.png (evaluation times t_L, t_U only)")
 
     # 4. Greeks CRN Variance Reduction Plot
     greeks_csv = results_dir / "greeks_crn.csv"

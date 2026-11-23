@@ -28,9 +28,9 @@ def generate_readme():
     df_ann9k = pd.read_csv(results_dir / "annealing_9000_comparison.csv")
     df_bias = pd.read_csv(results_dir / "antithetic_paired_differences_5seeds.csv")
 
-    # Symmetric and Asymmetric subsets for seed 1001
-    df_sym = df_scaling[(df_scaling["case"] == "symmetric") & (df_scaling["seed"] == 1001)].sort_values("d")
-    df_asym = df_scaling[(df_scaling["case"] == "asymmetric") & (df_scaling["seed"] == 1001)].sort_values("d")
+    # Symmetric and Asymmetric subsets for seed 1001 (primary benchmark runs)
+    df_sym = df_scaling[(df_scaling["case"] == "symmetric") & (df_scaling["seed"] == 1001)].drop_duplicates(subset=["d"], keep="first").sort_values("d")
+    df_asym = df_scaling[(df_scaling["case"] == "asymmetric") & (df_scaling["seed"] == 1001)].drop_duplicates(subset=["d"], keep="first").sort_values("d")
 
     lines = []
     lines.append("# Deep Optimal Stopping (DOS) for High-Dimensional Early-Exercise Options\n")
@@ -232,7 +232,7 @@ def generate_readme():
     lines.append("## 4. Figures & Visualizations\n")
     lines.append("All figures below are generated strictly from `results/runs/scaling_runs.csv` and manifest records:\n")
     lines.append("1. `figures/scaling_gap_vs_d.png`: Duality gap vs dimension for symmetric and asymmetric options.")
-    lines.append("2. `figures/runtime_vs_d.png`: Wall-clock training and bounding times vs dimension on idle GPU.")
+    lines.append(r"2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension. Training time $t_{\text{train}}$ is dropped because laptop GPU power-limit thermal throttling during continuous multi-hour scaling runs artificially elevated training times from ~390 s to ~1000 s after 02:09.")
     lines.append("3. `figures/basket_put_comparison.png`: European vs LSM vs DOS lower/upper bounds.")
     lines.append("4. `figures/greeks_crn_variance_reduction.png`: CRN variance reduction across portfolio assets.")
 
