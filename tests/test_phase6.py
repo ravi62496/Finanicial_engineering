@@ -6,11 +6,11 @@ import torch
 from dos.config.loader import resolve_device
 from dos.models.black_scholes import BlackScholesSimulator
 from dos.products.max_call import BermudanMaxCall
+from dos.networks import StoppingNetwork, SharedTimeStoppingNetwork
 from dos.train import train_stopping_policy
 from dos.bounds import compute_lower_bound
 from dos.greeks import compute_greeks
 from dos.experiments.run_ablations import (
-    SharedTimeStoppingNetwork,
     compute_upper_bound_antithetic,
     compute_upper_bound_boundary_adaptive,
     train_with_temperature_annealing,
@@ -87,11 +87,12 @@ class TestPhase6(unittest.TestCase):
         """Test SharedTimeStoppingNetwork forward and hard_decision output shapes."""
         shared_net = SharedTimeStoppingNetwork(d=self.d, hidden_dim=30, device=self.device)
         dummy_x = torch.rand((64, self.d), device=self.device)
-        prob = shared_net.forward(1, self.N, dummy_x)
+        dummy_g = torch.rand((64,), device=self.device)
+        prob = shared_net.forward(1, self.N, dummy_x, dummy_g)
         self.assertEqual(prob.shape, (64,))
         self.assertTrue((prob >= 0.0).all() and (prob <= 1.0).all())
 
-        dec = shared_net.hard_decision(1, self.N, dummy_x)
+        dec = shared_net.hard_decision(1, self.N, dummy_x, dummy_g)
         self.assertEqual(dec.shape, (64,))
         self.assertTrue(((dec == 0.0) | (dec == 1.0)).all())
 

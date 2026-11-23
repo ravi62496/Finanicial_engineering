@@ -1,0 +1,2 @@
+run_id,git_commit,git_dirty,start_time,end_time,case,d,seed,steps,warm_start,lr_decay,K_L,K_U,J,L,U,SE_L,SE_U,t_train,t_L,t_U,point,ci_low,ci_high,rel_gap
+symmetric_d5_seed1001_1795375990,2c7940f6473b968fb0e6dee5b9ed88499b0f6014,False,2026-11-23T01:03:10.185482,2026-11-23T01:09:46.051638,symmetric,5,1001,9000,True,linear_30pct,4096000,1024,16384,26.1451,26.1491,0.00957,0.00486,385.5,0.62,9.69,26.1471,26.1263,26.1586,0.00015

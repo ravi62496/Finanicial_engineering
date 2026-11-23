@@ -1,24 +1,31 @@
-"""Generate Phase 6 benchmark and ablation visualization figures."""
+"""Generate Phase 6 benchmark and ablation visualization figures.
+Strictly loads from results/runs/scaling_runs.csv and manifest files.
+"""
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+
+import shutil
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from dos.benchmarks.reference_values import PAPER_TABLE1_VALUES, PAPER_TABLE2_VALUES
 
 
 def generate_all_plots():
-    results_dir = Path("results")
-    results_dir.mkdir(exist_ok=True)
+    runs_dir = Path("results/runs")
     figures_dir = Path("figures")
     figures_dir.mkdir(exist_ok=True)
+    results_dir = Path("results")
 
     # 1. Basket Put Benchmark Comparison Plot
-    basket_csv = results_dir / "basket_put_lsm_comparison.csv"
+    basket_csv = runs_dir / "basket_put_runs.csv"
     if basket_csv.exists():
         df_b = pd.read_csv(basket_csv).iloc[0]
         fig, ax = plt.subplots(figsize=(8, 5))
         methods = ["European Put", "LSM (Degree 2)", "DOS Lower Bound", "DOS Upper Bound"]
-        prices = [df_b["euro_price"], df_b["lsm_price"], df_b["DOS_L"], df_b["DOS_U"]]
-        errors = [1.96 * df_b["euro_se"], 1.96 * df_b["lsm_se"], 1.96 * df_b["DOS_L_se"], 1.96 * df_b["DOS_U_se"]]
+        prices = [df_b["euro_floor"], df_b["lsm_ref"], df_b["L"], df_b["U"]]
+        errors = [0.0, 1.96 * df_b["lsm_se"], 1.96 * df_b["SE_L"], 1.96 * df_b["SE_U"]]
         colors = ["#7f7f7f", "#1f77b4", "#2ca02c", "#d62728"]
 
         bars = ax.bar(methods, prices, yerr=errors, capsize=6, color=colors, alpha=0.85, edgecolor="black", linewidth=1.2)
@@ -35,23 +42,45 @@ def generate_all_plots():
                         ha="center", va="bottom", fontsize=11, fontweight="bold")
 
         plt.tight_layout()
-        plt.savefig(figures_dir / "basket_put_comparison.png", dpi=200)
+        fig_path = figures_dir / "basket_put_comparison.png"
+        plt.savefig(fig_path, dpi=200)
         plt.close()
-        print("Generated figures/basket_put_comparison.png")
+        print(f"Generated {fig_path}")
 
-    # 2. High-Dimensional Scaling Relative Gap Plot
-    sym_csv = results_dir / "scaling_symmetric.csv"
-    asym_csv = results_dir / "scaling_asymmetric.csv"
-    if sym_csv.exists() and asym_csv.exists():
-        df_sym = pd.read_csv(sym_csv)
-        df_asym = pd.read_csv(asym_csv)
+    # 2. High-Dimensional Scaling Relative Gap Plot from results/runs/scaling_runs.csv
+    scaling_csv = runs_dir / "scaling_runs.csv"
+    if scaling_csv.exists():
+        df_all = pd.read_csv(scaling_csv)
+        # Select benchmark runs: seed 1001
+        df_sym = df_all[(df_all["case"] == "symmetric") & (df_all["seed"] == 1001)].sort_values("d")
+        df_asym = df_all[(df_all["case"] == "asymmetric") & (df_all["seed"] == 1001)].sort_values("d")
+
+        # Compute paper gaps and DOS rel gaps
+        def get_gaps(df, table_dict):
+            dos_gaps = []
+            paper_gaps = []
+            for _, row in df.iterrows():
+                d = int(row["d"])
+                point = (row["L"] + row["U"]) / 2.0
+                rel_gap = (row["U"] - row["L"]) / point
+                dos_gaps.append(rel_gap * 100)
+                
+                ref = table_dict.get((d, 100.0))
+                p_L, p_U = ref["L"], ref["U"]
+                p_point = (p_L + p_U) / 2.0
+                p_gap = (p_U - p_L) / p_point
+                paper_gaps.append(p_gap * 100)
+            return np.array(dos_gaps), np.array(paper_gaps)
+
+        sym_dos_gaps, sym_paper_gaps = get_gaps(df_sym, PAPER_TABLE1_VALUES)
+        asym_dos_gaps, asym_paper_gaps = get_gaps(df_asym, PAPER_TABLE2_VALUES)
 
         fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
 
         # (a) Symmetric
-        ax1.plot(df_sym["d"], df_sym["rel_gap"] * 100, "o-", color="#1f77b4", label="DOS Measured Gap (%)", linewidth=2, markersize=7)
-        ax1.plot(df_sym["d"], df_sym["paper_gap"] * 100, "s--", color="#ff7f0e", label="Paper Gap (%)", linewidth=1.8, markersize=6)
-        ax1.plot(df_sym["d"], df_sym["paper_gap"] * 100 * 1.5, ":", color="#d62728", label="1.5x Paper Tolerance (%)", linewidth=1.5)
+        ax1.plot(df_sym["d"], sym_dos_gaps, "o-", color="#1f77b4", label="DOS Measured Gap (%)", linewidth=2, markersize=7)
+        ax1.plot(df_sym["d"], sym_paper_gaps, "s--", color="#ff7f0e", label="Paper Gap (%)", linewidth=1.8, markersize=6)
+        ax1.plot(df_sym["d"], sym_paper_gaps * 1.5, ":", color="#d62728", label="1.5x Paper Tolerance (%)", linewidth=1.5)
         ax1.set_xscale("log")
         ax1.set_xticks([2, 3, 5, 10, 20, 30, 50, 100])
         ax1.get_xaxis().set_major_formatter(plt.ScalarFormatter())
@@ -62,9 +91,9 @@ def generate_all_plots():
         ax1.legend(fontsize=10)
 
         # (b) Asymmetric
-        ax2.plot(df_asym["d"], df_asym["rel_gap"] * 100, "o-", color="#2ca02c", label="DOS Measured Gap (%)", linewidth=2, markersize=7)
-        ax2.plot(df_asym["d"], df_asym["paper_gap"] * 100, "s--", color="#ff7f0e", label="Paper Gap (%)", linewidth=1.8, markersize=6)
-        ax2.plot(df_asym["d"], df_asym["paper_gap"] * 100 * 1.5, ":", color="#d62728", label="1.5x Paper Tolerance (%)", linewidth=1.5)
+        ax2.plot(df_asym["d"], asym_dos_gaps, "o-", color="#2ca02c", label="DOS Measured Gap (%)", linewidth=2, markersize=7)
+        ax2.plot(df_asym["d"], asym_paper_gaps, "s--", color="#ff7f0e", label="Paper Gap (%)", linewidth=1.8, markersize=6)
+        ax2.plot(df_asym["d"], asym_paper_gaps * 1.5, ":", color="#d62728", label="1.5x Paper Tolerance (%)", linewidth=1.5)
         ax2.set_xscale("log")
         ax2.set_xticks([2, 3, 5, 10, 20, 30, 50, 100])
         ax2.get_xaxis().set_major_formatter(plt.ScalarFormatter())
@@ -75,11 +104,51 @@ def generate_all_plots():
         ax2.legend(fontsize=10)
 
         plt.tight_layout()
-        plt.savefig(figures_dir / "scaling_gap_vs_d.png", dpi=200)
+        gap_fig = figures_dir / "scaling_gap_vs_d.png"
+        plt.savefig(gap_fig, dpi=200)
+        plt.savefig(results_dir / "bound_gap_vs_d.png", dpi=200)
         plt.close()
-        print("Generated figures/scaling_gap_vs_d.png")
+        print(f"Generated {gap_fig} and results/bound_gap_vs_d.png")
 
-    # 3. Greeks CRN Variance Reduction Plot
+        # 3. Runtime vs Dimension Plot
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+
+        # (a) Symmetric Runtime
+        ax1.plot(df_sym["d"], df_sym["t_train"], "o-", color="#1f77b4", label="Training Time (s)", linewidth=2, markersize=7)
+        ax1.plot(df_sym["d"], df_sym["t_U"], "s-", color="#d62728", label="Upper Bound Time t_U (s)", linewidth=1.8, markersize=6)
+        ax1.plot(df_sym["d"], df_sym["t_L"], "^-", color="#2ca02c", label="Lower Bound Time t_L (s)", linewidth=1.5, markersize=5)
+        ax1.set_xscale("log")
+        ax1.set_yscale("log")
+        ax1.set_xticks([2, 3, 5, 10, 20, 30, 50, 100])
+        ax1.get_xaxis().set_major_formatter(plt.ScalarFormatter())
+        ax1.set_xlabel("Dimension d", fontsize=12)
+        ax1.set_ylabel("Wall-Clock Time (seconds, log scale)", fontsize=12)
+        ax1.set_title("Symmetric Runtime vs Dimension (RTX 3050 Laptop GPU)", fontsize=12, fontweight="bold")
+        ax1.grid(True, linestyle="--", alpha=0.5)
+        ax1.legend(fontsize=10)
+
+        # (b) Asymmetric Runtime
+        ax2.plot(df_asym["d"], df_asym["t_train"], "o-", color="#1f77b4", label="Training Time (s)", linewidth=2, markersize=7)
+        ax2.plot(df_asym["d"], df_asym["t_U"], "s-", color="#d62728", label="Upper Bound Time t_U (s)", linewidth=1.8, markersize=6)
+        ax2.plot(df_asym["d"], df_asym["t_L"], "^-", color="#2ca02c", label="Lower Bound Time t_L (s)", linewidth=1.5, markersize=5)
+        ax2.set_xscale("log")
+        ax2.set_yscale("log")
+        ax2.set_xticks([2, 3, 5, 10, 20, 30, 50, 100])
+        ax2.get_xaxis().set_major_formatter(plt.ScalarFormatter())
+        ax2.set_xlabel("Dimension d", fontsize=12)
+        ax2.set_ylabel("Wall-Clock Time (seconds, log scale)", fontsize=12)
+        ax2.set_title("Asymmetric Runtime vs Dimension (RTX 3050 Laptop GPU)", fontsize=12, fontweight="bold")
+        ax2.grid(True, linestyle="--", alpha=0.5)
+        ax2.legend(fontsize=10)
+
+        plt.tight_layout()
+        rt_fig = figures_dir / "runtime_vs_d.png"
+        plt.savefig(rt_fig, dpi=200)
+        plt.savefig(results_dir / "runtime_vs_d.png", dpi=200)
+        plt.close()
+        print(f"Generated {rt_fig} and results/runtime_vs_d.png")
+
+    # 4. Greeks CRN Variance Reduction Plot
     greeks_csv = results_dir / "greeks_crn.csv"
     if greeks_csv.exists():
         df_g = pd.read_csv(greeks_csv)
@@ -89,7 +158,6 @@ def generate_all_plots():
         x = np.arange(len(assets))
         width = 0.35
 
-        # Delta SE comparison
         ax1.bar(x - width/2, df_g["delta_crn_se"], width, label="CRN SE", color="#2ca02c", edgecolor="black")
         ax1.bar(x + width/2, df_g["delta_indep_se"], width, label="Independent MC SE", color="#d62728", edgecolor="black")
         ax1.set_ylabel("Standard Error (SE)", fontsize=11)
@@ -99,7 +167,6 @@ def generate_all_plots():
         ax1.grid(axis="y", linestyle="--", alpha=0.5)
         ax1.legend()
 
-        # Vega SE comparison
         ax2.bar(x - width/2, df_g["vega_crn_se"], width, label="CRN SE", color="#2ca02c", edgecolor="black")
         ax2.bar(x + width/2, df_g["vega_indep_se"], width, label="Independent MC SE", color="#d62728", edgecolor="black")
         ax2.set_ylabel("Standard Error (SE)", fontsize=11)

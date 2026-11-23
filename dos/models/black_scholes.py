@@ -136,6 +136,30 @@ class BlackScholesSimulator(Simulator):
         Returns:
             Tensor of shape (n_paths, N + 1, d).
         """
+        if self._substeps == 1 and self.discrete_dividend is None:
+            # Batch standard normal deviates, Cholesky matrix multiplication, and exponentials
+            # while preserving identical operations and bitwise numerical equivalence with simulate_step()
+            z_list = [
+                torch.randn(
+                    (n_paths, self.d),
+                    generator=generator,
+                    device=self.device,
+                    dtype=self.dtype,
+                )
+                for _ in range(self.N)
+            ]
+            z_ind = torch.stack(z_list, dim=1)
+            z_corr = z_ind @ self.L.T
+            log_returns = self.drift_sub + self.vol_sub * z_corr
+            exp_returns = torch.exp(log_returns)
+            paths = torch.empty((n_paths, self.N + 1, self.d), device=self.device, dtype=self.dtype)
+            paths[:, 0, :] = self.s0
+            curr_x = self.s0.repeat(n_paths, 1)
+            for n in range(self.N):
+                curr_x = curr_x * exp_returns[:, n, :]
+                paths[:, n + 1, :] = curr_x
+            return paths
+
         paths = torch.empty((n_paths, self.N + 1, self.d), device=self.device, dtype=self.dtype)
         paths[:, 0, :] = self.s0
 

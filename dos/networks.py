@@ -103,3 +103,57 @@ class StoppingNetwork(nn.Module):
             if was_training:
                 self.train()
         return decision
+
+
+class SharedTimeStoppingNetwork(nn.Module):
+    """Time-augmented shared neural network for optimal stopping.
+    Input: [t/T, X_1, ..., X_d, g(t, X)] of dimension d + 2.
+    Uses LayerNorm instead of BatchNorm to preserve constant-in-batch time signals.
+    """
+
+    def __init__(
+        self,
+        d: int,
+        hidden_dim: Optional[int] = None,
+        device: Optional[torch.device] = None,
+        dtype: torch.dtype = torch.float32,
+    ):
+        super().__init__()
+        self.d = int(d)
+        self.device = device or torch.device("cpu")
+        self.dtype = dtype
+        h_dim = hidden_dim if hidden_dim is not None else (self.d + 40)
+        self.fc1 = nn.Linear(self.d + 2, h_dim)
+        self.ln1 = nn.LayerNorm(h_dim)
+        self.relu1 = nn.ReLU()
+        self.fc2 = nn.Linear(h_dim, h_dim)
+        self.ln2 = nn.LayerNorm(h_dim)
+        self.relu2 = nn.ReLU()
+        self.fc3 = nn.Linear(h_dim, 1)
+        self.to(device=self.device, dtype=self.dtype)
+
+    def forward(self, n: int, N: int, x: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
+        B = x.shape[0]
+        t_col = torch.full((B, 1), float(n) / float(N), device=self.device, dtype=x.dtype)
+        g_col = g.unsqueeze(-1) if g.dim() == 1 else g
+        inp = torch.cat([t_col, x, g_col], dim=-1)
+        h = self.relu1(self.ln1(self.fc1(inp)))
+        h = self.relu2(self.ln2(self.fc2(h)))
+        logits = self.fc3(h).squeeze(-1)
+        return torch.sigmoid(logits)
+
+    def hard_decision(
+        self, n: int, N: int, x: torch.Tensor, g: torch.Tensor, threshold: float = 0.5
+    ) -> torch.Tensor:
+        was_training = self.training
+        self.eval()
+        try:
+            with torch.no_grad():
+                prob = self.forward(n, N, x, g)
+                # Gated early exercise: stop only if positive payoff and prob >= threshold
+                decision = ((prob >= threshold) & (g > 0.0)).to(dtype=self.dtype)
+        finally:
+            if was_training:
+                self.train()
+        return decision
+

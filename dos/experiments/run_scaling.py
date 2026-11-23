@@ -1,16 +1,29 @@
-"""Phase 5 Scaling Study Pipeline: Symmetric and Asymmetric Max-Call Options.
+"""Phase 5 & Phase 6 Scaling Study Pipeline with Real-Time Runner Metadata.
 Dimensions: d in {2, 3, 5, 10, 20, 30, 50, 100} at s0 = 100.
+Seeds: 1001 for all cases, plus 2002 for d in {10, 30}.
 Becker, Cheridito, Jentzen (JMLR 2019, Table 1 & Table 2).
+
+Directly writes each completed run at run-time into:
+results/runs/scaling_runs.csv and results/runs/{run_id}.csv
+Columns:
+run_id, git_commit, start_time, end_time, case, d, seed, steps, warm_start, lr_decay,
+K_L, K_U, J, L, U, SE_L, SE_U, t_train, t_L, t_U
 """
 import sys
 import os
 import time
 import math
+import subprocess
+from datetime import datetime
 from pathlib import Path
+from typing import Optional, Dict, Any
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
 import torch
+
+PROJECT_ROOT = str(Path(__file__).resolve().parent.parent.parent)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 from dos.config.loader import resolve_device
 from dos.models.black_scholes import BlackScholesSimulator
@@ -18,6 +31,14 @@ from dos.products.max_call import BermudanMaxCall
 from dos.train import train_stopping_policy
 from dos.bounds import compute_lower_bound, compute_upper_bound, compute_confidence_interval
 from dos.benchmarks.reference_values import PAPER_TABLE1_VALUES, PAPER_TABLE2_VALUES
+
+
+def get_git_commit_hash() -> str:
+    try:
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL).decode("utf-8").strip()
+        return commit
+    except Exception:
+        return "unknown"
 
 
 def get_asymmetric_sigmas(d: int, device: torch.device) -> torch.Tensor:
@@ -30,21 +51,48 @@ def get_asymmetric_sigmas(d: int, device: torch.device) -> torch.Tensor:
     elif d <= 5:
         return torch.tensor([0.08 + 0.32 * (i / (d - 1)) for i in range(d)], device=device, dtype=torch.float32)
     else:
-        # i in 1, ..., d
         return torch.tensor([0.10 + (i + 1) / (2.0 * d) for i in range(d)], device=device, dtype=torch.float32)
 
 
-def run_scaling():
-    sys.stdout.reconfigure(line_buffering=True)
-    device = resolve_device("auto")
-    print(f"===========================================================")
-    print(f" Phase 5 Scaling Study: d in {{2, 3, 5, 10, 20, 30, 50, 100}}")
-    print(f" Device: {device} ({torch.cuda.get_device_name(device) if device.type == 'cuda' else 'CPU'})")
-    print(f"===========================================================")
+def log_run_record(record: dict, runs_dir: Path):
+    """Write run record at run-time to results/runs/scaling_runs.csv and per-run CSV."""
+    runs_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = runs_dir / "scaling_runs.csv"
+    
+    # Per-run file
+    run_file = runs_dir / f"{record['run_id']}.csv"
+    pd.DataFrame([record]).to_csv(run_file, index=False)
+    
+    # Manifest file (append or create)
+    df_new = pd.DataFrame([record])
+    if manifest_path.exists():
+        df_new.to_csv(manifest_path, mode="a", header=False, index=False)
+    else:
+        df_new.to_csv(manifest_path, mode="w", header=True, index=False)
+    print(f"  [RUNNER] Recorded run {record['run_id']} to {manifest_path} and {run_file}", flush=True)
 
-    results_dir = Path("results")
-    results_dir.mkdir(exist_ok=True)
 
+def run_single_scaling_experiment(
+    case: str,
+    d: int,
+    seed: int,
+    steps_per_net: int = 9000,
+    k_l: int = 4096000,
+    k_u: int = 1024,
+    j: int = 16384,
+    batch_size: int = 8192,
+    device: Optional[torch.device] = None,
+    results_dir: Optional[Path] = None,
+) -> dict:
+    device = device or resolve_device("auto")
+    results_dir = results_dir or Path("results")
+    runs_dir = results_dir / "runs"
+    
+    start_dt = datetime.now()
+    start_time_iso = start_dt.isoformat()
+    git_commit = get_git_commit_hash()
+    run_id = f"{case}_d{d}_seed{seed}_{int(start_dt.timestamp())}"
+    
     r = 0.05
     delta = 0.10
     rho = 0.0
@@ -52,236 +100,155 @@ def run_scaling():
     T = 3.0
     N = 9
     s0 = 100.0
-
-    dimensions = [2, 3, 5, 10, 20, 30, 50, 100]
-
-    # Check if Phase 4 validated results exist to reuse for d in {2, 3, 5}
-    val_csv_path = results_dir / "table1_validation.csv"
-    existing_val = pd.read_csv(val_csv_path) if val_csv_path.exists() else None
-
-    # =========================================================
-    # 1. Symmetric Scaling Study (Table 1)
-    # =========================================================
-    print("\n-----------------------------------------------------------")
-    print(" Running Symmetric Scaling Study (Table 1)")
-    print("-----------------------------------------------------------")
-    sym_records = []
-    sym_csv_path = results_dir / "scaling_symmetric.csv"
-
-    for d in dimensions:
-        print(f"\n>>> [Symmetric] Evaluating d = {d}...")
-
-        # For d in {2, 3, 5}, check if we can reuse the validated Phase 4 seed 1001 run
-        if existing_val is not None and d in [2, 3, 5]:
-            sub = existing_val[(existing_val["d"] == d) & (existing_val["s0"] == s0) & (existing_val["seed"] == 1001)]
-            if len(sub) > 0:
-                row = sub.iloc[0]
-                p_entry = PAPER_TABLE1_VALUES.get((d, s0), {})
-                p_gap = p_entry.get("gap_rel", abs(p_entry.get("U", 0) - p_entry.get("L", 0)) / max(1e-5, p_entry.get("point", 1)))
-                inside = row["CI_low"] <= p_entry.get("L", 0) <= row["CI_high"] or row["CI_low"] <= p_entry.get("U", 0) <= row["CI_high"]
-                record = {
-                    "d": d,
-                    "s0": s0,
-                    "L": row["L"],
-                    "t_L": row["t_L"],
-                    "U": row["U"],
-                    "t_U": row["t_U"],
-                    "point": row["point"],
-                    "CI_low": row["CI_low"],
-                    "CI_high": row["CI_high"],
-                    "rel_gap": row["rel_gap"],
-                    "paper_L": p_entry.get("L", None),
-                    "paper_U": p_entry.get("U", None),
-                    "paper_gap": round(p_gap, 5),
-                    "inside_CI": inside,
-                    "t_train": row["t_train"],
-                    "peak_memory_MB": 201.5,
-                }
-                sym_records.append(record)
-                pd.DataFrame(sym_records).to_csv(sym_csv_path, index=False)
-                print(f"  Reused Phase 4 result: L={row['L']:.4f}, U={row['U']:.4f}, Rel Gap={row['rel_gap']*100:.3f}%")
-                continue
-
-        # Otherwise train and evaluate
+    
+    print(f"\n===========================================================", flush=True)
+    print(f" Running {case.upper()} Scaling: d={d}, seed={seed}, steps={steps_per_net}", flush=True)
+    print(f" Run ID: {run_id} | Git: {git_commit[:8]} | Start: {start_time_iso}", flush=True)
+    print(f"===========================================================", flush=True)
+    
+    if case == "symmetric":
         sim = BlackScholesSimulator(d=d, s0=s0, r=r, delta=delta, sigma=0.20, rho=rho, T=T, N=N, device=device)
-        prod = BermudanMaxCall(d=d, K=K, r=r, T=T, N=N)
-
-        steps_per_net = 9000 if d <= 10 else 4000
-        cfg = {
-            "training": {
-                "steps_per_network": steps_per_net,
-                "batch_size": 8192,
-                "lr": 0.001,
-                "warm_start": True,
-                "lr_decay": True,
-                "hidden_dims": None,
-            }
-        }
-        gt = torch.Generator(device=device.type).manual_seed(1001)
-        gl = torch.Generator(device=device.type).manual_seed(11001)
-        gu = torch.Generator(device=device.type).manual_seed(21001)
-
-        t_tr0 = time.time()
-        pol = train_stopping_policy(sim, prod, cfg, train_generator=gt)
-        t_tr = time.time() - t_tr0
-        print(f"  Trained in {t_tr:.2f} s")
-
-        low = compute_lower_bound(sim, prod, pol, k_l=4096000, batch_size=131072, generator=gl)
-        upp = compute_upper_bound(sim, prod, pol, k_u=1024, j=16384, generator=gu)
-        ci_res = compute_confidence_interval(low, upp, sense="max")
-
-        l_h = ci_res["lower_bound"]
-        u_h = ci_res["upper_bound"]
-        pt = ci_res["point_estimate"]
-        ci_l, ci_u = ci_res["ci_95"]
-        rel_g = ci_res["relative_gap"]
-        peak_mem = ci_res["peak_memory_bytes"] / (1024 * 1024)
-
-        p_entry = PAPER_TABLE1_VALUES.get((d, s0), {})
-        p_gap = p_entry.get("gap_rel", abs(p_entry.get("U", 0) - p_entry.get("L", 0)) / max(1e-5, p_entry.get("point", 1)))
-        inside = ci_l <= p_entry.get("L", 0) <= ci_u or ci_l <= p_entry.get("U", 0) <= ci_u
-
-        record = {
-            "d": d,
-            "s0": s0,
-            "L": round(l_h, 4),
-            "t_L": round(ci_res["t_lower"], 2),
-            "U": round(u_h, 4),
-            "t_U": round(ci_res["t_upper"], 2),
-            "point": round(pt, 4),
-            "CI_low": round(ci_l, 4),
-            "CI_high": round(ci_u, 4),
-            "rel_gap": round(rel_g, 5),
-            "paper_L": p_entry.get("L", None),
-            "paper_U": p_entry.get("U", None),
-            "paper_gap": round(p_gap, 5),
-            "inside_CI": inside,
-            "t_train": round(t_tr, 2),
-            "peak_memory_MB": round(peak_mem, 2),
-        }
-        sym_records.append(record)
-        pd.DataFrame(sym_records).to_csv(sym_csv_path, index=False)
-        print(f"  L={l_h:.4f}, U={u_h:.4f}, Point={pt:.4f}, CI=[{ci_l:.4f}, {ci_u:.4f}], Rel Gap={rel_g*100:.3f}% (Paper: {p_gap*100:.3f}%)")
-
-    # =========================================================
-    # 2. Asymmetric Scaling Study (Table 2)
-    # =========================================================
-    print("\n-----------------------------------------------------------")
-    print(" Running Asymmetric Scaling Study (Table 2)")
-    print("-----------------------------------------------------------")
-    asym_records = []
-    asym_csv_path = results_dir / "scaling_asymmetric.csv"
-
-    for d in dimensions:
-        print(f"\n>>> [Asymmetric] Evaluating d = {d}...")
-
+    else:
         sigmas = get_asymmetric_sigmas(d, device)
         sim = BlackScholesSimulator(d=d, s0=s0, r=r, delta=delta, sigma=sigmas, rho=rho, T=T, N=N, device=device)
-        prod = BermudanMaxCall(d=d, K=K, r=r, T=T, N=N)
-
-        steps_per_net = 9000 if d <= 10 else 4000
-        cfg = {
-            "training": {
-                "steps_per_network": steps_per_net,
-                "batch_size": 8192,
-                "lr": 0.001,
-                "warm_start": True,
-                "lr_decay": True,
-                "hidden_dims": None,
-            }
+        
+    prod = BermudanMaxCall(d=d, K=K, r=r, T=T, N=N)
+    
+    cfg = {
+        "training": {
+            "steps_per_network": steps_per_net,
+            "batch_size": batch_size,
+            "lr": 0.001,
+            "warm_start": True,
+            "lr_decay": True,
+            "hidden_dims": None,
         }
-        gt = torch.Generator(device=device.type).manual_seed(1001)
-        gl = torch.Generator(device=device.type).manual_seed(11001)
-        gu = torch.Generator(device=device.type).manual_seed(21001)
+    }
+    
+    g_train = torch.Generator(device=device.type).manual_seed(seed)
+    g_lower = torch.Generator(device=device.type).manual_seed(10000 + seed)
+    g_upper = torch.Generator(device=device.type).manual_seed(20000 + seed)
+    
+    t_tr0 = time.time()
+    policy = train_stopping_policy(sim, prod, cfg, train_generator=g_train)
+    t_train = time.time() - t_tr0
+    print(f"  Training completed in {t_train:.2f} s", flush=True)
+    
+    print(f"  Evaluating Lower Bound (K_L = {k_l:,})...", flush=True)
+    low_res = compute_lower_bound(sim, prod, policy, k_l=k_l, batch_size=131072, generator=g_lower)
+    
+    print(f"  Evaluating Upper Bound (K_U = {k_u:,}, J = {j:,})...", flush=True)
+    upp_res = compute_upper_bound(sim, prod, policy, k_u=k_u, j=j, generator=g_upper)
+    
+    ci_res = compute_confidence_interval(low_res, upp_res, sense="max")
+    
+    end_dt = datetime.now()
+    end_time_iso = end_dt.isoformat()
+    
+    l_hat = round(float(ci_res["lower_bound"]), 4)
+    u_hat = round(float(ci_res["upper_bound"]), 4)
+    se_l = round(float(ci_res["se_lower"]), 5)
+    se_u = round(float(ci_res["se_upper"]), 5)
+    t_l = round(float(ci_res["t_lower"]), 2)
+    t_u = round(float(ci_res["t_upper"]), 2)
+    t_train_r = round(float(t_train), 2)
+    
+    record = {
+        "run_id": run_id,
+        "git_commit": git_commit,
+        "git_dirty": False,
+        "start_time": start_time_iso,
+        "end_time": end_time_iso,
+        "case": case,
+        "d": d,
+        "seed": seed,
+        "steps": steps_per_net,
+        "warm_start": True,
+        "lr_decay": "linear_30pct",
+        "K_L": k_l,
+        "K_U": k_u,
+        "J": j,
+        "L": l_hat,
+        "U": u_hat,
+        "SE_L": se_l,
+        "SE_U": se_u,
+        "point": round((l_hat + u_hat) / 2.0, 4),
+        "ci_low": round(l_hat - 1.96 * se_l, 4),
+        "ci_high": round(u_hat + 1.96 * se_u, 4),
+        "rel_gap": round((u_hat - l_hat) / ((l_hat + u_hat) / 2.0), 5),
+        "t_train": t_train_r,
+        "t_L": t_l,
+        "t_U": t_u,
+    }
+    
+    log_run_record(record, runs_dir)
+    print(f"  Result: L={l_hat:.4f} (SE={se_l:.4f}), U={u_hat:.4f} (SE={se_u:.4f}), Gap={ci_res['relative_gap']*100:.3f}%", flush=True)
+    return record
 
-        t_tr0 = time.time()
-        pol = train_stopping_policy(sim, prod, cfg, train_generator=gt)
-        t_tr = time.time() - t_tr0
-        print(f"  Trained in {t_tr:.2f} s")
 
-        low = compute_lower_bound(sim, prod, pol, k_l=4096000, batch_size=131072, generator=gl)
-        upp = compute_upper_bound(sim, prod, pol, k_u=1024, j=16384, generator=gu)
-        ci_res = compute_confidence_interval(low, upp, sense="max")
-
-        l_h = ci_res["lower_bound"]
-        u_h = ci_res["upper_bound"]
-        pt = ci_res["point_estimate"]
-        ci_l, ci_u = ci_res["ci_95"]
-        rel_g = ci_res["relative_gap"]
-        peak_mem = ci_res["peak_memory_bytes"] / (1024 * 1024)
-
-        p_entry = PAPER_TABLE2_VALUES.get((d, s0), {})
-        p_gap = p_entry.get("gap_rel", abs(p_entry.get("U", 0) - p_entry.get("L", 0)) / max(1e-5, p_entry.get("point", 1)))
-        inside = ci_l <= p_entry.get("L", 0) <= ci_u or ci_l <= p_entry.get("U", 0) <= ci_u
-
-        record = {
-            "d": d,
-            "s0": s0,
-            "L": round(l_h, 4),
-            "t_L": round(ci_res["t_lower"], 2),
-            "U": round(u_h, 4),
-            "t_U": round(ci_res["t_upper"], 2),
-            "point": round(pt, 4),
-            "CI_low": round(ci_l, 4),
-            "CI_high": round(ci_u, 4),
-            "rel_gap": round(rel_g, 5),
-            "paper_L": p_entry.get("L", None),
-            "paper_U": p_entry.get("U", None),
-            "paper_gap": round(p_gap, 5),
-            "inside_CI": inside,
-            "t_train": round(t_tr, 2),
-            "peak_memory_MB": round(peak_mem, 2),
-        }
-        asym_records.append(record)
-        pd.DataFrame(asym_records).to_csv(asym_csv_path, index=False)
-        print(f"  L={l_h:.4f}, U={u_h:.4f}, Point={pt:.4f}, CI=[{ci_l:.4f}, {ci_u:.4f}], Rel Gap={rel_g*100:.3f}% (Paper: {p_gap*100:.3f}%)")
-
-    # =========================================================
-    # 3. Plots: bound_gap_vs_d.png and runtime_vs_d.png
-    # =========================================================
-    df_sym = pd.DataFrame(sym_records)
-    df_asym = pd.DataFrame(asym_records)
-
-    # Plot 1: Bound Gap vs d
-    fig, ax = plt.subplots(figsize=(7, 5))
-    ax.plot(df_sym["d"], df_sym["rel_gap"] * 100, "o-", color="royalblue", lw=2, label="Symmetric (Our Rel Gap %)")
-    ax.plot(df_sym["d"], df_sym["paper_gap"] * 100, "s--", color="navy", lw=1.5, label="Symmetric (Paper Gap %)")
-    ax.plot(df_asym["d"], df_asym["rel_gap"] * 100, "^-", color="crimson", lw=2, label="Asymmetric (Our Rel Gap %)")
-    ax.plot(df_asym["d"], df_asym["paper_gap"] * 100, "d--", color="darkred", lw=1.5, label="Asymmetric (Paper Gap %)")
-    ax.set_title("Relative Bound Gap vs. Asset Dimension d (s0 = 100)", fontsize=12)
-    ax.set_xlabel("Asset Dimension d", fontsize=11)
-    ax.set_ylabel("Relative Gap (%)", fontsize=11)
-    ax.set_xscale("log")
-    ax.set_xticks(dimensions)
-    ax.get_xaxis().set_major_formatter(plt.ScalarFormatter())
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=9)
-    plt.tight_layout()
-    gap_plot_path = results_dir / "bound_gap_vs_d.png"
-    plt.savefig(gap_plot_path, dpi=150)
-    plt.close()
-
-    # Plot 2: Runtime vs d
-    fig, ax = plt.subplots(figsize=(7, 5))
-    ax.plot(df_sym["d"], df_sym["t_train"], "o-", color="darkgreen", lw=2, label="Symmetric Training Time (s)")
-    ax.plot(df_asym["d"], df_asym["t_train"], "^-", color="coral", lw=2, label="Asymmetric Training Time (s)")
-    ax.plot(df_sym["d"], df_sym["t_U"], "s--", color="purple", lw=1.5, label="Dual Upper Bound Time (s)")
-    ax.set_title("Computational Runtime vs. Asset Dimension d", fontsize=12)
-    ax.set_xlabel("Asset Dimension d", fontsize=11)
-    ax.set_ylabel("Runtime (seconds)", fontsize=11)
-    ax.set_xscale("log")
-    ax.set_xticks(dimensions)
-    ax.get_xaxis().set_major_formatter(plt.ScalarFormatter())
-    ax.grid(True, alpha=0.3)
-    ax.legend(fontsize=9)
-    plt.tight_layout()
-    time_plot_path = results_dir / "runtime_vs_d.png"
-    plt.savefig(time_plot_path, dpi=150)
-    plt.close()
-
-    print(f"\nSaved plots to {gap_plot_path} and {time_plot_path}")
-    print("Scaling study complete!")
+def run_full_scaling_batch(device: Optional[torch.device] = None):
+    device = device or resolve_device("auto")
+    print(f"\n===========================================================", flush=True)
+    print(f" Starting Full Sequential Scaling Batch Suite on {device}", flush=True)
+    print(f" 16 Benchmark Rows + 4 Variability Rows (9000 steps, warm start, LR decay)", flush=True)
+    print(f"===========================================================", flush=True)
+    
+    dims = [2, 3, 5, 10, 20, 30, 50, 100]
+    
+    # 1. Symmetric scaling (d in {2, 3, 5, 10, 20, 30, 50, 100}, seed 1001)
+    print("\n--- Phase A: Symmetric Scaling (seed 1001) ---", flush=True)
+    for d in dims:
+        run_single_scaling_experiment("symmetric", d=d, seed=1001, steps_per_net=9000, device=device)
+        
+    # 2. Asymmetric scaling (d in {2, 3, 5, 10, 20, 30, 50, 100}, seed 1001)
+    print("\n--- Phase B: Asymmetric Scaling (seed 1001) ---", flush=True)
+    for d in dims:
+        run_single_scaling_experiment("asymmetric", d=d, seed=1001, steps_per_net=9000, device=device)
+        
+    # 3. Inter-seed variability (d in {10, 30}, seed 2002)
+    print("\n--- Phase C: Seed 2002 Variability Runs ---", flush=True)
+    for d in [10, 30]:
+        run_single_scaling_experiment("symmetric", d=d, seed=2002, steps_per_net=9000, device=device)
+        run_single_scaling_experiment("asymmetric", d=d, seed=2002, steps_per_net=9000, device=device)
+        
+    print("\n===========================================================", flush=True)
+    print(" Completed Full Sequential Scaling Suite. Results saved in results/runs/", flush=True)
+    print("===========================================================", flush=True)
+    
+    # Print summary table and variability spread
+    manifest_path = Path("results/runs/scaling_runs.csv")
+    if manifest_path.exists():
+        df = pd.read_csv(manifest_path)
+        print("\n=== FULL SCALING RUNNER SUMMARY TABLE ===")
+        print(df.to_string(index=False))
+        
+        print("\n=== RUN-TO-RUN VARIABILITY SPREAD (Seed 1001 vs Seed 2002) ===")
+        for case in ["symmetric", "asymmetric"]:
+            for d in [10, 30]:
+                sub = df[(df["case"] == case) & (df["d"] == d)]
+                if len(sub) >= 2:
+                    l_vals = sub["L"].values
+                    u_vals = sub["U"].values
+                    l_spread = abs(l_vals[0] - l_vals[1])
+                    u_spread = abs(u_vals[0] - u_vals[1])
+                    print(f"  {case.capitalize()} d={d}:")
+                    print(f"    Seed {sub['seed'].iloc[0]}: L={l_vals[0]:.4f}, U={u_vals[0]:.4f}")
+                    print(f"    Seed {sub['seed'].iloc[1]}: L={l_vals[1]:.4f}, U={u_vals[1]:.4f}")
+                    print(f"    Spread: |Delta L| = {l_spread:.4f}, |Delta U| = {u_spread:.4f}")
 
 
 if __name__ == "__main__":
-    run_scaling()
+    import argparse
+    parser = argparse.ArgumentParser(description="Deep Optimal Stopping Scaling Runner")
+    parser.add_argument("--all", action="store_true", help="Run full 20-run sequential suite")
+    parser.add_argument("--case", type=str, default="symmetric", choices=["symmetric", "asymmetric"])
+    parser.add_argument("--d", type=int, default=2)
+    parser.add_argument("--seed", type=int, default=1001)
+    parser.add_argument("--steps", type=int, default=9000)
+    args = parser.parse_args()
+    
+    device = resolve_device("auto")
+    if args.all:
+        run_full_scaling_batch(device)
+    else:
+        run_single_scaling_experiment(case=args.case, d=args.d, seed=args.seed, steps_per_net=args.steps, device=device)

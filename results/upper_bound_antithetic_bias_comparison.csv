@@ -1,0 +1,3 @@
+J,mean_U_standard,std_U_standard,mean_U_antithetic,std_U_antithetic,bias_reduction
+256,26.2958,0.0558,26.2411,0.0571,0.0547
+1024,26.2049,0.0411,26.2028,0.0315,0.0021

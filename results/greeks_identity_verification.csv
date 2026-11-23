@@ -1,0 +1,2 @@
+k_paths,V_mean,V_se,K_indicator_mean,K_indicator_se,RHS_identity,RHS_se,Sum_Deltas_CRN,Sum_Deltas_se,abs_diff
+262144,26.0148,0.0381,74.9585,0.0651,1.0097,0.00094,1.0117,0.00716,0.00199
