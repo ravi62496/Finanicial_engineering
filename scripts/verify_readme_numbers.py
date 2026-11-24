@@ -601,8 +601,8 @@ def verify_phase7_item3():
 
         mean_dos = f"{float(r['mean_dos']):.2f}"
         diff_hold = f"{float(r['diff_dos_hold']):.2f}"
-        ci_diff_l = f"{float(r['ci_diff_hold_low']):.2f}"
-        ci_diff_h = f"{float(r['ci_diff_hold_high']):.2f}"
+        ci_diff_l = f"{float(r['ci_diff_hold_low']):.4f}"
+        ci_diff_h = f"{float(r['ci_diff_hold_high']):.4f}"
 
         if mean_dos not in text:
             raise VerificationFailure(f"Phase 7 Item 3: mean_dos {mean_dos} for {prod} not in report")
@@ -625,8 +625,8 @@ def verify_phase7_item3():
 
         mean_dos = f"{float(r['mean_dos']):.2f}"
         diff_hold = f"{float(r['diff_dos_hold']):.2f}"
-        ci_diff_l = f"{float(r['ci_diff_hold_low']):.2f}"
-        ci_diff_h = f"{float(r['ci_diff_hold_high']):.2f}"
+        ci_diff_l = f"{float(r['ci_diff_hold_low']):.4f}"
+        ci_diff_h = f"{float(r['ci_diff_hold_high']):.4f}"
 
         if mean_dos not in text:
             raise VerificationFailure(f"Phase 7 Item 3: rolling mean_dos {mean_dos} for {prod} not in report")

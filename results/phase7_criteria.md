@@ -52,3 +52,7 @@
 - **Risk-Free Rate Sensitivity Proxy**:
   Due to FRED network export timeouts, the risk-free rate series used is the 13-week Treasury Bill index (^IRX) downloaded via yfinance, and is labeled "13-week T-bill (^IRX)".
 
+## Addendum (2026-11-25)
+- **Item 3b (Real-World Drift Policy Exploration)**:
+  Item 3b is exploratory, no pass/fail criterion.
+
