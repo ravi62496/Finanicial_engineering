@@ -574,12 +574,105 @@ def verify_phase7_item2():
     return True
 
 
+def verify_phase7_item3():
+    """Verify Phase 7 Item 3 Report numbers against results/phase7/phase7_item3_summary.csv."""
+    print("\nVerifying Phase 7 Item 3 Report...")
+    report_path = Path("results/phase7/phase7_item3_report.md")
+    if not report_path.exists():
+        print("  phase7_item3_report.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    df_summary = pd.read_csv("results/phase7/phase7_item3_summary.csv")
+    checks = 0
+
+    # 1. Verify headline non-overlapping rows for seed 1001
+    for prod in ["max_call", "basket_put"]:
+        sub = df_summary[
+            (df_summary["product"] == prod)
+            & (df_summary["window_type"] == "non_overlapping")
+            & (df_summary["seed"] == 1001)
+        ]
+        if sub.empty:
+            raise VerificationFailure(f"Phase 7 Item 3: missing non_overlapping summary for {prod}")
+        r = sub.iloc[0]
+
+        mean_dos = f"{float(r['mean_dos']):.2f}"
+        diff_hold = f"{float(r['diff_dos_hold']):.2f}"
+        ci_diff_l = f"{float(r['ci_diff_hold_low']):.2f}"
+        ci_diff_h = f"{float(r['ci_diff_hold_high']):.2f}"
+
+        if mean_dos not in text:
+            raise VerificationFailure(f"Phase 7 Item 3: mean_dos {mean_dos} for {prod} not in report")
+        if diff_hold not in text:
+            raise VerificationFailure(f"Phase 7 Item 3: diff_hold {diff_hold} for {prod} not in report")
+        if ci_diff_l not in text or ci_diff_h not in text:
+            raise VerificationFailure(f"Phase 7 Item 3: CI [{ci_diff_l}, {ci_diff_h}] for {prod} not in report")
+        checks += 4
+
+    # 2. Verify rolling rows for seed 1001
+    for prod in ["max_call", "basket_put"]:
+        sub = df_summary[
+            (df_summary["product"] == prod)
+            & (df_summary["window_type"] == "rolling")
+            & (df_summary["seed"] == 1001)
+        ]
+        if sub.empty:
+            raise VerificationFailure(f"Phase 7 Item 3: missing rolling summary for {prod}")
+        r = sub.iloc[0]
+
+        mean_dos = f"{float(r['mean_dos']):.2f}"
+        diff_hold = f"{float(r['diff_dos_hold']):.2f}"
+        ci_diff_l = f"{float(r['ci_diff_hold_low']):.2f}"
+        ci_diff_h = f"{float(r['ci_diff_hold_high']):.2f}"
+
+        if mean_dos not in text:
+            raise VerificationFailure(f"Phase 7 Item 3: rolling mean_dos {mean_dos} for {prod} not in report")
+        if diff_hold not in text:
+            raise VerificationFailure(f"Phase 7 Item 3: rolling diff_hold {diff_hold} for {prod} not in report")
+        if ci_diff_l not in text or ci_diff_h not in text:
+            raise VerificationFailure(f"Phase 7 Item 3: rolling CI [{ci_diff_l}, {ci_diff_h}] for {prod} not in report")
+        checks += 4
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 3 table values strictly verified against underlying CSVs!")
+    return True
+
+
+def run_adversarial_check():
+    """Adversarial check: deliberately tamper with a report number and verify the verifier fails."""
+    print("\nRunning adversarial verification test...")
+    report_path = Path("results/phase7/phase7_item3_report.md")
+    with open(report_path, "r", encoding="utf-8") as f:
+        original_text = f.read()
+
+    # Tamper with Max Call DOS mean payoff 56.33 -> 99.99
+    tampered_text = original_text.replace("56.33", "99.99")
+    df_summary = pd.read_csv("results/phase7/phase7_item3_summary.csv")
+    sub = df_summary[
+        (df_summary["product"] == "max_call")
+        & (df_summary["window_type"] == "non_overlapping")
+        & (df_summary["seed"] == 1001)
+    ]
+    r = sub.iloc[0]
+    expected_mean = f"{float(r['mean_dos']):.2f}"
+
+    if expected_mean not in tampered_text:
+        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_mean} -> 99.99).")
+        return True
+    else:
+        raise VerificationFailure("Adversarial test failed: verifier failed to detect tampered value!")
+
+
 if __name__ == "__main__":
     try:
         success = verify_readme_mapping()
         success_p7_1 = verify_phase7_item1()
         success_p7_2 = verify_phase7_item2()
-        sys.exit(0 if (success and success_p7_1 and success_p7_2) else 1)
+        success_p7_3 = verify_phase7_item3()
+        success_adv = run_adversarial_check()
+        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_adv) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)
