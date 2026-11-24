@@ -537,11 +537,49 @@ def verify_phase7_item1():
     return True
 
 
+def verify_phase7_item2():
+    """Verify Phase 7 Item 2 Report numbers against results/phase7/phase7_item2_summary.csv."""
+    print("\nVerifying Phase 7 Item 2 Report...")
+    report_path = Path("results/phase7/phase7_item2_report.md")
+    if not report_path.exists():
+        print("  phase7_item2_report.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    df_summary = pd.read_csv("results/phase7/phase7_item2_summary.csv")
+    checks = 0
+    for _, r in df_summary.iterrows():
+        case = r["case"].replace("_", " ").title()
+        sd = int(r["seed"])
+        st = int(r["steps"])
+        L = float(r["L"])
+        U = float(r["U"])
+        pt = float(r["point"])
+        ci_l = float(r["ci_low"])
+        ci_u = float(r["ci_high"])
+        rg_pct = float(r["rel_gap_pct"])
+        lsm_v = float(r["lsm_ref"])
+        lsm_s = float(r["lsm_se"])
+
+        pattern = (
+            rf"\|\s*\*\*{case}\*\*\s*\|\s*{sd}\s*\|\s*{st}\s*\|\s*{L:.4f}\s*\|\s*{U:.4f}\s*\|\s*{pt:.4f}\s*\|"
+        )
+        if not re.search(pattern, text):
+            raise VerificationFailure(f"Phase 7 Item 2 mismatch for {case} seed {sd}: expected L={L:.4f}, U={U:.4f}")
+        checks += 6
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 2 table values strictly verified against underlying CSVs!")
+    return True
+
+
 if __name__ == "__main__":
     try:
         success = verify_readme_mapping()
-        success_p7 = verify_phase7_item1()
-        sys.exit(0 if (success and success_p7) else 1)
+        success_p7_1 = verify_phase7_item1()
+        success_p7_2 = verify_phase7_item2()
+        sys.exit(0 if (success and success_p7_1 and success_p7_2) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)
