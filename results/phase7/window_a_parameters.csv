@@ -1,0 +1,6 @@
+ticker,annualized_volatility,volatility_pct,div_yield_window_a_avg,div_yield_window_a_avg_pct,div_yield_2012_pct,div_yield_ttm_window_b_pct,risk_free_rate_r,risk_free_rate_pct,vol_out_of_range
+AAPL,0.255,25.5,0.0172,1.72,1.29,1.79,0.00476,0.476,False
+MSFT,0.2306,23.06,0.0238,2.38,3.1,1.7,0.00476,0.476,False
+JPM,0.2182,21.82,0.0252,2.52,3.29,2.5,0.00476,0.476,False
+XOM,0.1748,17.48,0.0322,3.22,2.53,4.63,0.00476,0.476,False
+JNJ,0.1481,14.81,0.0284,2.84,3.64,2.77,0.00476,0.476,True

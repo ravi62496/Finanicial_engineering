@@ -485,10 +485,63 @@ def verify_readme_mapping():
     return True
 
 
+def verify_phase7_item1():
+    """Verify Phase 7 Item 1 Report numbers against underlying CSVs."""
+    print("\nVerifying Phase 7 Item 1 Report...")
+    report_path = Path("results/phase7/phase7_item1_report.md")
+    if not report_path.exists():
+        print("  phase7_item1_report.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    # Verify Data Quality Summary Table
+    df_quality = pd.read_csv("results/phase7/data_quality_summary.csv")
+    checks = 0
+    for _, r in df_quality.iterrows():
+        ticker = r["ticker"]
+        total_rows = int(r["total_rows"])
+        win_a_rows = int(r["window_a_rows"])
+        avg_days = float(r["window_a_avg_trading_days_per_year"])
+        
+        # Check ticker row exists
+        pattern = rf"\|\s*\*\*{ticker}\*\*\s*\|\s*{total_rows}\s*\|\s*2012-01-03\s*\|\s*2026-11-23\s*\|\s*0\s*\|\s*0\s*\|\s*{win_a_rows}\s*\|\s*{avg_days:.2f}\s*\|"
+        if not re.search(pattern, text):
+            raise VerificationFailure(f"Phase 7 Quality table mismatch for {ticker}")
+        checks += 4
+
+    # Verify Parameters Table
+    df_params = pd.read_csv("results/phase7/window_a_parameters.csv")
+    for _, r in df_params.iterrows():
+        ticker = r["ticker"]
+        vol_pct = float(r["volatility_pct"])
+        div_avg = float(r["div_yield_window_a_avg_pct"])
+        r_pct = float(r["risk_free_rate_pct"])
+        pattern = rf"\|\s*\*\*{ticker}\*\*\s*\|\s*{float(r['annualized_volatility']):.4f}\s*\|\s*{vol_pct:.2f}%\s*\|\s*{div_avg:.2f}%\s*\|"
+        if not re.search(pattern, text):
+            raise VerificationFailure(f"Phase 7 Parameters table mismatch for {ticker}")
+        checks += 3
+
+    # Verify Correlation Matrix
+    df_corr = pd.read_csv("results/phase7/window_a_correlation_matrix.csv", index_col=0)
+    for t1 in df_corr.index:
+        for t2 in df_corr.columns:
+            val = float(df_corr.loc[t1, t2])
+            # Check value appears in markdown
+            if f"{val:.4f}" not in text:
+                raise VerificationFailure(f"Phase 7 Correlation matrix mismatch: {val:.4f} for {t1}-{t2}")
+            checks += 1
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 1 table values strictly verified against underlying CSVs!")
+    return True
+
+
 if __name__ == "__main__":
     try:
         success = verify_readme_mapping()
-        sys.exit(0 if success else 1)
+        success_p7 = verify_phase7_item1()
+        sys.exit(0 if (success and success_p7) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)
