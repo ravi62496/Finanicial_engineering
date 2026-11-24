@@ -1,0 +1,92 @@
+[
+  {
+    "filename": "AAPL.csv",
+    "filepath": "data/raw/AAPL.csv",
+    "source": "yfinance: AAPL (auto_adjust=False, actions=True)",
+    "start_date": "2012-01-01",
+    "rows": 3745,
+    "download_timestamp": "2026-11-24T10:55:37.689430",
+    "sha256": "2710c60ffeba9f25d1eef57c0f4b30668ce4ca710eb0f603626a5e8fcdcf8a64",
+    "size_bytes": 446294
+  },
+  {
+    "filename": "MSFT.csv",
+    "filepath": "data/raw/MSFT.csv",
+    "source": "yfinance: MSFT (auto_adjust=False, actions=True)",
+    "start_date": "2012-01-01",
+    "rows": 3745,
+    "download_timestamp": "2026-11-24T10:55:38.698812",
+    "sha256": "cddf66e9ffb55be4afaf7b502c7145a24d45e5ec81e907f0bfe28b637964c999",
+    "size_bytes": 440080
+  },
+  {
+    "filename": "JPM.csv",
+    "filepath": "data/raw/JPM.csv",
+    "source": "yfinance: JPM (auto_adjust=False, actions=True)",
+    "start_date": "2012-01-01",
+    "rows": 3745,
+    "download_timestamp": "2026-11-24T10:55:39.756844",
+    "sha256": "a19ee9f7ca320f16b4fd5023f9cf3b6d537ec356475a1250fb89abf3c883fd56",
+    "size_bytes": 439763
+  },
+  {
+    "filename": "XOM.csv",
+    "filepath": "data/raw/XOM.csv",
+    "source": "yfinance: XOM (auto_adjust=False, actions=True)",
+    "start_date": "2012-01-01",
+    "rows": 3745,
+    "download_timestamp": "2026-11-24T10:55:40.781593",
+    "sha256": "a719ead2e9a2721bd0c343f114648a0ebf56cde18927f1f0b173ed0050512262",
+    "size_bytes": 438317
+  },
+  {
+    "filename": "JNJ.csv",
+    "filepath": "data/raw/JNJ.csv",
+    "source": "yfinance: JNJ (auto_adjust=False, actions=True)",
+    "start_date": "2012-01-01",
+    "rows": 3745,
+    "download_timestamp": "2026-11-24T10:55:41.881197",
+    "sha256": "f35b9b96b313773557f21d8c0b5dc8f34ffbe850cfc230c93e3b832d7cb00adf",
+    "size_bytes": 437900
+  },
+  {
+    "filename": "DGS1.csv",
+    "filepath": "data/raw/DGS1.csv",
+    "source": "yfinance fallback: ^IRX",
+    "series_id": "DGS1",
+    "rows": 3744,
+    "download_timestamp": "2026-11-24T10:56:36.000603",
+    "sha256": "6e7c669d477558e1681930775a35b1de62c3e90d943635c0276ad546b97d0422",
+    "size_bytes": 116232
+  },
+  {
+    "filename": "DGS3MO.csv",
+    "filepath": "data/raw/DGS3MO.csv",
+    "source": "yfinance fallback: ^IRX",
+    "series_id": "DGS3MO",
+    "rows": 3744,
+    "download_timestamp": "2026-11-24T10:57:29.278690",
+    "sha256": "5000130a89c356fcd736402cdc1dff41d1facb0a20970889bdd2ef4717f68000",
+    "size_bytes": 116234
+  },
+  {
+    "filename": "AAPL_puts_2027-02-19.csv",
+    "filepath": "data/raw/AAPL_puts_2027-02-19.csv",
+    "source": "yfinance: AAPL option_chain('2027-02-19').puts",
+    "expiration": "2027-02-19",
+    "days_to_expiry": 87,
+    "underlying_spot": 349.0799865722656,
+    "rows": 66,
+    "download_timestamp": "2026-11-24T10:57:30.281382",
+    "sha256": "82ae305addcea3722bcc369f114c62bbb036f311a1614bbffb2c9c0d65478284",
+    "size_bytes": 7626
+  },
+  {
+    "filename": "AAPL_puts_2027-02-19_meta.json",
+    "filepath": "data/raw/AAPL_puts_2027-02-19_meta.json",
+    "source": "metadata snapshot",
+    "download_timestamp": "2026-11-24T10:57:30.281382",
+    "sha256": "3c654a7988d1e29274b9074a54c69694a351ac4d098426ca3ff34fbc830a01a1",
+    "size_bytes": 553
+  }
+]

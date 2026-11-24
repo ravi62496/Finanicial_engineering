@@ -1,0 +1,55 @@
+# Phase 7: Real-Market Data Configuration
+device: "auto"
+dtype: "float32"
+
+tickers:
+  - "AAPL"
+  - "MSFT"
+  - "JPM"
+  - "XOM"
+  - "JNJ"
+
+windows:
+  window_A:
+    name: "estimation"
+    start_date: "2012-01-01"
+    end_date: "2018-12-31"
+  window_B:
+    name: "backtest"
+    start_date: "2019-01-01"
+    end_date: null  # latest available
+
+product_params:
+  T: 1.0          # 1 year maturity
+  N: 12           # 12 monthly exercise opportunities
+  dt_days: 21     # ~21 trading days per month (252 trading days/year)
+  K: 100.0        # normalized strike
+  s0_normalized: 100.0
+
+seeds:
+  train_seeds:
+    - 1001
+    - 2002
+    - 3003
+  lower_bound: 4004
+  upper_bound: 5005
+
+training:
+  steps_per_network: 9000
+  batch_size: 8192
+  lr: 0.001
+  warm_start: true
+  lr_decay: "linear_30pct"
+
+lower_bound:
+  k_l: 4096000
+  batch_size: 131072
+
+upper_bound:
+  k_u: 1024
+  j: 16384
+  chunk_outer: 64
+  chunk_inner: 1024
+
+data_dir: "data/raw"
+results_dir: "results/phase7"
