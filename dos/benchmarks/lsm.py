@@ -25,14 +25,18 @@ class LongstaffSchwartzPricer:
         product: Product,
         degree: int = 2,
         use_basket_basis: bool = True,
+        include_max: bool = False,
+        include_payoff: bool = False,
     ):
         self.simulator = simulator
         self.product = product
         self.degree = int(degree)
         self.use_basket_basis = use_basket_basis
+        self.include_max = include_max
+        self.include_payoff = include_payoff
         self.regression_weights: Dict[int, torch.Tensor] = {}
 
-    def _build_basis(self, x: torch.Tensor) -> torch.Tensor:
+    def _build_basis(self, x: torch.Tensor, n: Optional[int] = None) -> torch.Tensor:
         """Construct well-conditioned polynomial basis for state x."""
         batch_size = x.shape[0]
         device = x.device
@@ -47,6 +51,8 @@ class LongstaffSchwartzPricer:
 
         if self.degree >= 2:
             features.append(s_norm ** 2)
+        if self.degree >= 3:
+            features.append(s_norm ** 3)
 
         if d > 1 and self.use_basket_basis:
             b_norm = torch.mean(s_norm, dim=-1, keepdim=True)
@@ -54,6 +60,19 @@ class LongstaffSchwartzPricer:
             features.append(b_norm ** 2)
             if self.degree >= 3:
                 features.append(b_norm ** 3)
+
+        if self.include_max:
+            m_norm = torch.max(s_norm, dim=-1, keepdim=True).values
+            features.append(m_norm)
+            if self.degree >= 2:
+                features.append(m_norm ** 2)
+            if self.degree >= 3:
+                features.append(m_norm ** 3)
+
+        if self.include_payoff and n is not None:
+            # Immediate payoff normalized by strike
+            p_norm = (self.product.payoff(n, x[:, :d]) / K).unsqueeze(-1)
+            features.append(p_norm)
 
         return torch.cat(features, dim=-1)
 
@@ -88,7 +107,7 @@ class LongstaffSchwartzPricer:
                 y_continuation = cash_flows[itm_mask]
 
                 # Build design matrix Phi(x)
-                phi = self._build_basis(x_itm)
+                phi = self._build_basis(x_itm, n=n)
 
                 # Solve OLS: beta = (Phi^T Phi)^{-1} Phi^T Y
                 lstsq_res = torch.linalg.lstsq(phi, y_continuation.unsqueeze(-1))
@@ -141,7 +160,7 @@ class LongstaffSchwartzPricer:
                 itm = (immediate > 0.0) & (~stopped)
 
                 if itm.any() and n in self.regression_weights:
-                    phi = self._build_basis(x_n[itm])
+                    phi = self._build_basis(x_n[itm], n=n)
                     continuation_val = phi @ self.regression_weights[n]
                     exercise = immediate[itm] >= continuation_val
 

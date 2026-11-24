@@ -203,8 +203,9 @@ def run_item2_pricing():
 
             case_l_vals.append(L)
 
-            # Criteria evaluations
-            rel_gap_pass = (rel_gap < 0.005)
+            # Criteria evaluations: flag any run with inverted bounds or gap >= 0.5%
+            inverted_bounds = (L > U) or (ci_low > ci_high)
+            rel_gap_pass = (rel_gap < 0.005) and (not inverted_bounds)
             lsm_pass = (L >= (lsm_val - 2.0 * lsm_se))
 
             print(f"  Results for {case} Seed {seed}:")

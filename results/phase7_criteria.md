@@ -42,3 +42,13 @@
 ---
 
 *Any amendment to these pre-registered criteria must be documented as a dated addendum below.*
+
+## Addendum (2026-11-24)
+- **Multi-Seed Stability Estimation Variance (Item 2)**:
+  The multi-seed standard deviation criterion ($\frac{\text{std}(\hat{L})}{\text{mean}(\hat{L})} < 0.10\%$) is evaluated over $N=3$ random seeds.
+  From finite-sample normal theory, the sample standard deviation with 2 degrees of freedom has an estimation standard error of:
+  $$\text{SE}(s) \approx \frac{\sigma}{\sqrt{2(N-1)}} = \frac{\sigma}{2} = 50\%$$
+  Consequently, measuring sample standard deviations near $0.10\%$ (observed: $0.104\%$ on Max-Call and $0.123\%$ on Basket Put) carries substantial estimation noise, even though absolute variation across seeds is small ($\$0.020$ on Max-Call, $\$0.008$ on Basket Put). The criterion remains strictly unchanged and is marked NOT MET.
+- **Risk-Free Rate Sensitivity Proxy**:
+  Due to FRED network export timeouts, the risk-free rate series used is the 13-week Treasury Bill index (^IRX) downloaded via yfinance, and is labeled "13-week T-bill (^IRX)".
+
