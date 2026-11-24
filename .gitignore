@@ -19,3 +19,7 @@ ENV/
 
 # Temporary outputs
 *.tmp
+
+# Raw data files (manifest remains tracked)
+data/raw/*
+!data/raw/download_manifest.json
