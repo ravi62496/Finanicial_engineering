@@ -371,6 +371,74 @@ class TestBlackScholesSimulator(unittest.TestCase):
         payoffs_N = prod.payoff(9, x0)
         self.assertAlmostEqual(payoffs_N[0].item(), 10.0 * discount_expected, places=4)
 
+    def test_window_a_real_market_parameters_moments(self):
+        """Test simulator with Window A real-market parameters (per-asset sigma, delta, full correlation).
+        
+        Asserts that:
+        1. Simulated terminal prices E[S_T] match s0 * exp((r - delta) * T) within 4 SE.
+        2. Simulated log return variances Var(ln(S_T/s0)) match sigma^2 * T within 4 SE.
+        3. Simulated log return correlation matrix matches Ledoit-Wolf correlation within 4 SE.
+        """
+        import pandas as pd
+        import numpy as np
+
+        params_path = "results/phase7/window_a_parameters.csv"
+        corr_path = "results/phase7/window_a_correlation_matrix.csv"
+        df_params = pd.read_csv(params_path)
+        vols = df_params["annualized_volatility"].values
+        divs = df_params["div_yield_window_a_avg"].values
+        r_val = float(df_params["risk_free_rate_r"].iloc[0])
+        corr_mat = pd.read_csv(corr_path, index_col=0).values
+
+        d = len(vols)
+        s0 = 100.0
+        T = 1.0
+        N = 12
+        n_paths = 200000
+
+        sim = BlackScholesSimulator(
+            d=d,
+            s0=torch.full((d,), s0, device=self.device),
+            r=r_val,
+            delta=torch.tensor(divs, device=self.device, dtype=torch.float32),
+            sigma=torch.tensor(vols, device=self.device, dtype=torch.float32),
+            rho=torch.tensor(corr_mat, device=self.device, dtype=torch.float32),
+            T=T,
+            N=N,
+            device=self.device,
+        )
+
+        gen = torch.Generator(device=self.device.type).manual_seed(101)
+        paths = sim.simulate_paths(n_paths, generator=gen)
+        s_T = paths[:, -1, :].cpu().numpy()
+
+        # 1. Means of S_T
+        exp_sT_theo = s0 * np.exp((r_val - divs) * T)
+        mean_sT_emp = s_T.mean(axis=0)
+        std_sT_emp = s_T.std(axis=0)
+        se_mean = std_sT_emp / np.sqrt(n_paths)
+        diff_mean_z = np.abs(mean_sT_emp - exp_sT_theo) / se_mean
+        for i in range(d):
+            self.assertLess(diff_mean_z[i], 4.0, f"Asset {i} mean z-score {diff_mean_z[i]:.2f} >= 4.0")
+
+        # 2. Variances of log returns
+        log_rets = np.log(s_T / s0)
+        var_emp = log_rets.var(axis=0)
+        var_theo = (vols ** 2) * T
+        se_var = np.sqrt(2.0 * (var_theo ** 2) / n_paths)
+        diff_var_z = np.abs(var_emp - var_theo) / se_var
+        for i in range(d):
+            self.assertLess(diff_var_z[i], 4.0, f"Asset {i} variance z-score {diff_var_z[i]:.2f} >= 4.0")
+
+        # 3. Correlation matrix
+        corr_emp = np.corrcoef(log_rets, rowvar=False)
+        diff_corr = np.abs(corr_emp - corr_mat)
+        se_corr = (1.0 - corr_mat ** 2) / np.sqrt(n_paths)
+        for i in range(d):
+            for j in range(i + 1, d):
+                z_c = diff_corr[i, j] / se_corr[i, j]
+                self.assertLess(z_c, 4.0, f"Correlation {i}-{j} z-score {z_c:.2f} >= 4.0")
+
 
 if __name__ == "__main__":
     unittest.main()
