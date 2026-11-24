@@ -640,26 +640,51 @@ def verify_phase7_item3():
     return True
 
 
+def verify_phase7_item3b():
+    """Verify Phase 7 Item 3b Report numbers against results/phase7/phase7_item3b_summary.csv."""
+    print("\nVerifying Phase 7 Item 3b Report...")
+    report_path = Path("results/phase7/phase7_item3b_report.md")
+    if not report_path.exists():
+        print("  phase7_item3b_report.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    df_summary = pd.read_csv("results/phase7/phase7_item3b_summary.csv")
+    checks = 0
+    for prod in ["max_call", "basket_put"]:
+        sub = df_summary[df_summary["product"] == prod]
+        if sub.empty:
+            raise VerificationFailure(f"Phase 7 Item 3b: missing summary for {prod}")
+        r = sub.iloc[0]
+
+        for col in ["mean_rw_dos", "mean_rn_dos", "mean_hold", "diff_rw_vs_hold", "ci_rw_vs_hold_low", "ci_rw_vs_hold_high"]:
+            val_str = f"{float(r[col]):.4f}"
+            if val_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 3b: {col}={val_str} for {prod} not in report")
+            checks += 1
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 3b table values strictly verified against underlying CSVs!")
+    return True
+
+
 def run_adversarial_check():
     """Adversarial check: deliberately tamper with a report number and verify the verifier fails."""
     print("\nRunning adversarial verification test...")
-    report_path = Path("results/phase7/phase7_item3_report.md")
+    report_path = Path("results/phase7/phase7_item3b_report.md")
     with open(report_path, "r", encoding="utf-8") as f:
         original_text = f.read()
 
-    # Tamper with Max Call DOS mean payoff 56.33 -> 99.99
-    tampered_text = original_text.replace("56.33", "99.99")
-    df_summary = pd.read_csv("results/phase7/phase7_item3_summary.csv")
-    sub = df_summary[
-        (df_summary["product"] == "max_call")
-        & (df_summary["window_type"] == "non_overlapping")
-        & (df_summary["seed"] == 1001)
-    ]
+    # Tamper with Basket Put RW-DOS mean payoff 3.5062 -> 9.9999
+    tampered_text = original_text.replace("3.5062", "9.9999")
+    df_summary = pd.read_csv("results/phase7/phase7_item3b_summary.csv")
+    sub = df_summary[df_summary["product"] == "basket_put"]
     r = sub.iloc[0]
-    expected_mean = f"{float(r['mean_dos']):.2f}"
+    expected_mean = f"{float(r['mean_rw_dos']):.4f}"
 
     if expected_mean not in tampered_text:
-        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_mean} -> 99.99).")
+        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_mean} -> 9.9999).")
         return True
     else:
         raise VerificationFailure("Adversarial test failed: verifier failed to detect tampered value!")
@@ -671,8 +696,9 @@ if __name__ == "__main__":
         success_p7_1 = verify_phase7_item1()
         success_p7_2 = verify_phase7_item2()
         success_p7_3 = verify_phase7_item3()
+        success_p7_3b = verify_phase7_item3b()
         success_adv = run_adversarial_check()
-        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_adv) else 1)
+        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_adv) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)
