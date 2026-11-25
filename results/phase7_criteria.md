@@ -55,4 +55,10 @@
 ## Addendum (2026-11-25)
 - **Item 3b (Real-World Drift Policy Exploration)**:
   Item 3b is exploratory, no pass/fail criterion.
+- **Item 4 (Stress Tests — Scenarios & Criterion)**:
+  Evaluated on 100,000 simulated paths per scenario for both saved risk-neutral policies (seed 1001) and real-world-drift policies (seed 1001):
+  - **(a) Bootstrap of real returns**: 1-year paths built from 12 randomly drawn blocks of 21 trading days of joint 5-stock log returns from Window B.
+  - **(a2) Centered bootstrap**: Same 21-day block bootstrap, subtracting each stock's Window-B mean log return and adding the risk-neutral log drift, isolating fat tails and volatility clustering from drift.
+  - **(b) Heston stochastic volatility**: Per-stock Heston model with $v_0 = \theta = \sigma_A^2$, $\kappa = 2.0$, $\xi = 0.5$, $\rho_{sv} = -0.7$ under risk-neutral drift, simulated via full-truncation Euler on 252 daily steps with correlated asset shocks.
+  - **Pre-registered Criterion**: DOS realized mean payoff $\ge$ Hold-to-Maturity mean payoff in (a), (a2), and (b); report where it is not, and by how much.
 

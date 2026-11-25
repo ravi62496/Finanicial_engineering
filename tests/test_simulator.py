@@ -439,6 +439,61 @@ class TestBlackScholesSimulator(unittest.TestCase):
                 z_c = diff_corr[i, j] / se_corr[i, j]
                 self.assertLess(z_c, 4.0, f"Correlation {i}-{j} z-score {z_c:.2f} >= 4.0")
 
+    def test_log_drift_none_bitwise_identical_to_v1_2_simulated(self):
+        """Assert that with log_drift=None, BlackScholesSimulator produces bitwise-identical paths
+        to the v1.2-simulated tag version under the same RNG seed.
+        """
+        import subprocess
+        import types
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent
+        src = subprocess.check_output(
+            ["git", "show", "v1.2-simulated:dos/models/black_scholes.py"],
+            cwd=repo_root,
+        ).decode("utf-8")
+
+        # Load v1.2-simulated BlackScholesSimulator in an isolated module
+        v12_mod = types.ModuleType("v12_bs")
+        v12_mod.__package__ = "dos.models"
+        exec(compile(src, "v1.2-simulated:dos/models/black_scholes.py", "exec"), v12_mod.__dict__)
+        V12BlackScholes = v12_mod.BlackScholesSimulator
+
+        sim_curr = BlackScholesSimulator(
+            d=self.d,
+            s0=self.s0,
+            r=self.r,
+            delta=self.delta,
+            sigma=self.sigma,
+            rho=self.rho,
+            T=self.T,
+            N=self.N,
+            log_drift=None,
+            device=self.device,
+        )
+        sim_v12 = V12BlackScholes(
+            d=self.d,
+            s0=self.s0,
+            r=self.r,
+            delta=self.delta,
+            sigma=self.sigma,
+            rho=self.rho,
+            T=self.T,
+            N=self.N,
+            device=self.device,
+        )
+
+        gen_curr = torch.Generator(device=self.device.type).manual_seed(98765)
+        gen_v12 = torch.Generator(device=self.device.type).manual_seed(98765)
+
+        paths_curr = sim_curr.simulate_paths(4096, generator=gen_curr)
+        paths_v12 = sim_v12.simulate_paths(4096, generator=gen_v12)
+
+        self.assertTrue(
+            torch.equal(paths_curr, paths_v12),
+            "Paths with log_drift=None are not bitwise-identical to v1.2-simulated!",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
