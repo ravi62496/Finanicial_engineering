@@ -1,0 +1,6 @@
+git_commit,git_dirty,ticker,window_a_vol,window_b_vol,a2_centered_bootstrap_vol,a3_rescaled_bootstrap_vol,b_heston_sv_vol
+c2ae3129ef81682f88d4cfbb05c5165bd078c711,False,AAPL,0.255,0.3051,0.2765,0.2549,0.2681
+c2ae3129ef81682f88d4cfbb05c5165bd078c711,False,MSFT,0.2306,0.2921,0.2499,0.2307,0.2421
+c2ae3129ef81682f88d4cfbb05c5165bd078c711,False,JPM,0.2182,0.2921,0.2646,0.218,0.2295
+c2ae3129ef81682f88d4cfbb05c5165bd078c711,False,XOM,0.1748,0.3098,0.3137,0.1749,0.1841
+c2ae3129ef81682f88d4cfbb05c5165bd078c711,False,JNJ,0.1481,0.1957,0.1775,0.1481,0.1554

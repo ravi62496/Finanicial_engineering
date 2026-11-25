@@ -723,11 +723,27 @@ def verify_phase7_item4():
     for _, r in df_summary.iterrows():
         for col in [
             "item2_L_hat_1001", "mean_dos", "se_dos", "mean_hold", "se_hold",
-            "mean_myopic", "se_myopic", "diff_dos_hold", "paired_se_dos_hold", "payoff_drop_vs_model",
+            "mean_myopic", "se_myopic", "diff_dos_hold", "paired_se_dos_hold", "dos_minus_item2_L_hat",
         ]:
             val_str = f"{float(r[col]):.4f}"
             if val_str not in text:
                 raise VerificationFailure(f"Phase 7 Item 4: {col}={val_str} for {r['product']} {r['policy']} {r['scenario']} not in report")
+            checks += 1
+
+    df_mart = pd.read_csv("results/phase7/item4_martingale_tests.csv")
+    for _, r in df_mart.iterrows():
+        m_str = f"{float(r['expected_M_T']):.4f}"
+        z_str = f"{float(r['z_score']):.2f}"
+        if m_str not in text or z_str not in text:
+            raise VerificationFailure(f"Phase 7 Item 4 martingale: {r['scenario']} {r['ticker']} missing from report")
+        checks += 2
+
+    df_vols = pd.read_csv("results/phase7/item4_annualized_volatilities.csv")
+    for _, r in df_vols.iterrows():
+        for col in ["window_a_vol", "window_b_vol", "a2_centered_bootstrap_vol", "a3_rescaled_bootstrap_vol", "b_heston_sv_vol"]:
+            v_str = f"{float(r[col]):.4f}"
+            if v_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 4 vol: {col}={v_str} for {r['ticker']} missing from report")
             checks += 1
 
     print(f"SUCCESS: All {checks} Phase 7 Item 4 table values strictly verified against underlying CSVs!")
