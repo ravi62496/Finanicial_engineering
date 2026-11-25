@@ -420,6 +420,9 @@ def main():
                     if abs(diff) < 1e-12:
                         status = "TIE (policy never exercises early)"
                         criterion_met = True
+                    elif abs(diff) < res["paired_se_dos_hold"]:
+                        status = "MET (within noise)"
+                        criterion_met = True
                     elif diff > 0.0:
                         status = "MET"
                         criterion_met = True

@@ -63,4 +63,6 @@
   - **Pre-registered Criterion**: DOS realized mean payoff $\ge$ Hold-to-Maturity mean payoff in (a), (a2), and (b); report where it is not, and by how much.
 - **Item 4 Scenario (a3) (Exploratory)**:
   Centered 21-day block bootstrap with each stock's centered log returns rescaled to match its Window-A annualized volatility $\sigma_{A,i}$, plus exact empirical cumulant martingale drift correction. Exploratory, no pass/fail criterion.
+- **Item 5 (Listed American Option — AAPL 2027-02-19 Puts, Live Snapshot 2026-11-25 12:27:03 EST)**:
+  Pre-registered criteria unchanged: (i) Algorithm Error: $|\hat{V}_{\text{DOS}} - V_{\text{Bermudan Tree}}| / V_{\text{Bermudan Tree}} \le 0.5\%$ on $N=24$ exercise dates; (ii) Model Error: report median absolute error (MAE) vs market mid-quote across qualifying strikes (90–110% of spot, `bid > 0`, `(ask - bid)/mid <= 20%`, `openInterest >= 100`) and test whether $\text{MAE} \le \text{median}(\text{Half-Spread})$. Calibrated at ATM strike `350.0` using 2400-step binomial American tree (`^IRX = 4.153%`, TTM dividend yield).
 

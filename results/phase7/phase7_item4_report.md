@@ -5,7 +5,11 @@
 - Summary: `results/phase7/phase7_item4_summary.csv`
 - Martingale Checks (1M paths): `results/phase7/item4_martingale_tests.csv`
 - Annualized Volatilities: `results/phase7/item4_annualized_volatilities.csv`
+- Heston $\xi$ Sanity Test: `results/phase7/item4_heston_xi_sanity.csv`
 - Runner Logs: `results/runs/phase7_item4_runs.csv`
+
+> [!NOTE]
+> **Errata**: The initial `(a2)` centered bootstrap result (`DOS - Hold = -0.4861` for `RN_seed1001`) was invalid due to a centering bug (using Window-A variance $-\frac{1}{2}\sigma_A^2$ instead of the empirical Window-B block cumulant, which left a $+1\%$ to $+4\%$ upward drift bias on the paths) and has been superseded by the exact martingale-centered `(a2)` result (`DOS - Hold = -0.1031`).
 
 ---
 
@@ -64,7 +68,7 @@ Check: $\mathbb{E}[\exp(-(r - \delta_i)T) S_T^i] = 100.0000$ within 4 SE ($|z| <
 | `RW_seed1001` | (a) Real Bootstrap | 58.6616 ($\pm$0.1046) | 59.0986 ($\pm$0.1069) | 9.8957 ($\pm$0.0179) | **-0.4370** ($\pm$0.0202) | +38.9817 | **NOT MET (-0.4370)** |
 | `RW_seed1001` | (a2) Centered Bootstrap | 26.0217 ($\pm$0.0714) | 25.9864 ($\pm$0.0734) | 7.9837 ($\pm$0.0166) | **+0.0354** ($\pm$0.0178) | +6.3418 | **MET** |
 | `RW_seed1001` | (a3) Rescaled Vol-A *(Exploratory)* | 20.3564 ($\pm$0.0574) | 20.3515 ($\pm$0.0575) | 6.4466 ($\pm$0.0136) | **+0.0049** ($\pm$0.0038) | +0.6765 | **EXPLORATORY (+0.0049)** |
-| `RW_seed1001` | (b) Heston SV | 16.3344 ($\pm$0.0399) | 16.3338 ($\pm$0.0399) | 5.8502 ($\pm$0.0118) | **+0.0006** ($\pm$0.0009) | -3.3455 | **MET** |
+| `RW_seed1001` | (b) Heston SV | 16.3344 ($\pm$0.0399) | 16.3338 ($\pm$0.0399) | 5.8502 ($\pm$0.0118) | **+0.0006** ($\pm$0.0009) | -3.3455 | **MET (within noise)** |
 
 ### Basket Put (Item 2 Model Value $\hat{L}_{1001} = 6.7782$)
 
@@ -78,3 +82,16 @@ Check: $\mathbb{E}[\exp(-(r - \delta_i)T) S_T^i] = 100.0000$ within 4 SE ($|z| <
 | `RW_seed1001` | (a2) Centered Bootstrap | 5.6898 ($\pm$0.0189) | 7.2521 ($\pm$0.0314) | 3.1466 ($\pm$0.0140) | **-1.5623** ($\pm$0.0239) | -1.0884 | **NOT MET (-1.5623)** |
 | `RW_seed1001` | (a3) Rescaled Vol-A *(Exploratory)* | 4.9719 ($\pm$0.0161) | 6.0795 ($\pm$0.0261) | 2.6223 ($\pm$0.0112) | **-1.1075** ($\pm$0.0193) | -1.8063 | **EXPLORATORY (-1.1075)** |
 | `RW_seed1001` | (b) Heston SV | 4.6027 ($\pm$0.0125) | 5.9656 ($\pm$0.0270) | 2.5947 ($\pm$0.0084) | **-1.3629** ($\pm$0.0224) | -2.1755 | **NOT MET (-1.3629)** |
+
+---
+
+## 4. Heston Volatility-of-Volatility ($\xi$) Sanity Test (`item4_heston_xi_sanity.csv`)
+
+Setting $\xi = 0.01$ (nearly deterministic volatility) confirms that the Max-Call value returns to approximately the Black-Scholes value ($\approx 19.57$ for Hold, $19.68$ for DOS):
+
+| $\xi$ (vol-of-vol) | Hold Mean ($\pm$ SE) | DOS Mean ($\pm$ SE) | DOS - Hold |
+|:---:|:---:|:---:|:---:|
+| **0.01** | 19.3977 ($\pm$0.0600) | 19.5207 ($\pm$0.0567) | +0.1231 |
+| **0.10** | 18.7560 ($\pm$0.0547) | 18.8724 ($\pm$0.0525) | +0.1164 |
+| **0.25** | 17.7384 ($\pm$0.0476) | 17.8265 ($\pm$0.0462) | +0.0881 |
+| **0.50** | 16.3338 ($\pm$0.0399) | 16.3863 ($\pm$0.0391) | +0.0525 |

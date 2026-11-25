@@ -75,18 +75,18 @@
     "source": "yfinance: AAPL option_chain('2027-02-19').puts",
     "expiration": "2027-02-19",
     "days_to_expiry": 87,
-    "underlying_spot": 349.0799865722656,
+    "underlying_spot": 351.760009765625,
     "rows": 66,
-    "download_timestamp": "2026-11-24T10:57:30.281382",
-    "sha256": "82ae305addcea3722bcc369f114c62bbb036f311a1614bbffb2c9c0d65478284",
-    "size_bytes": 7626
+    "download_timestamp": "2026-11-25T12:27:03.674752-05:00",
+    "sha256": "ecbb3b69e109be0c389c33315d4d3b80861c30e1741158fb1d546a5a9b0005f3",
+    "size_bytes": 8216
   },
   {
     "filename": "AAPL_puts_2027-02-19_meta.json",
     "filepath": "data/raw/AAPL_puts_2027-02-19_meta.json",
     "source": "metadata snapshot",
-    "download_timestamp": "2026-11-24T10:57:30.281382",
-    "sha256": "3c654a7988d1e29274b9074a54c69694a351ac4d098426ca3ff34fbc830a01a1",
-    "size_bytes": 553
+    "download_timestamp": "2026-11-25T12:27:03.674752-05:00",
+    "sha256": "1495bd626021d0bd302c55bd08648c8ca863021f58bbfceaf0e0281bf57500c3",
+    "size_bytes": 237
   }
 ]
