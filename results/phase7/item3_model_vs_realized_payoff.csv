@@ -1,0 +1,3 @@
+git_commit,git_dirty,timestamp,product,item2_model_price,hold_rn_drift,hold_rn_drift_se,hold_win_a_drift,hold_win_a_drift_se,hold_win_b_drift,hold_win_b_drift_se,realized_mean_hold_win_b
+199d14ea9a59a1ef264c79f46958f3326a692d4b,False,2026-11-25T09:21:46.090888,max_call,19.6593,19.5719,0.0136,41.6881,0.0191,50.4174,0.0215,61.0639
+199d14ea9a59a1ef264c79f46958f3326a692d4b,False,2026-11-25T09:21:46.090888,basket_put,6.7848,6.7888,0.0059,1.5396,0.0029,0.7494,0.002,0.0

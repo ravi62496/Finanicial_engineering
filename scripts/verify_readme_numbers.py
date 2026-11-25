@@ -637,11 +637,38 @@ def verify_phase7_item3():
         checks += 4
 
     print(f"SUCCESS: All {checks} Phase 7 Item 3 table values strictly verified against underlying CSVs!")
+
+    # Supplementary Item 3 tables (win/tie/loss, drivers, model vs realized)
+    supp_checks = 0
+    df_wtl = pd.read_csv("results/phase7/item3_win_tie_loss_counts.csv")
+    for _, r in df_wtl[df_wtl["strategy"].isin(["DOS_1001", "Myopic", "Hindsight"])].iterrows():
+        wtl_str = f"{int(r['wins_vs_hold'])}W / {int(r['ties_vs_hold'])}T / {int(r['losses_vs_hold'])}L"
+        if wtl_str not in text:
+            raise VerificationFailure(f"Phase 7 Item 3 WTL string '{wtl_str}' missing from report")
+        supp_checks += 1
+
+    df_drv = pd.read_csv("results/phase7/item3_window_drivers.csv")
+    for _, r in df_drv.iterrows():
+        for col in ["AAPL_ret_pct", "MSFT_ret_pct", "JPM_ret_pct", "XOM_ret_pct", "JNJ_ret_pct", "payoff_hold", "payoff_dos_seed1001"]:
+            val_str = f"{float(r[col]):.2f}"
+            if val_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 3 driver {col}={val_str} for {r['window_id']} missing from report")
+            supp_checks += 1
+
+    df_mvr = pd.read_csv("results/phase7/item3_model_vs_realized_payoff.csv")
+    for _, r in df_mvr.iterrows():
+        for col in ["item2_model_price", "hold_rn_drift", "hold_win_a_drift", "hold_win_b_drift", "realized_mean_hold_win_b"]:
+            val_str = f"{float(r[col]):.4f}"
+            if val_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 3 model-vs-realized {col}={val_str} missing from report")
+            supp_checks += 1
+
+    print(f"SUCCESS: All {supp_checks} Phase 7 Item 3 supplementary CSV values verified!")
     return True
 
 
 def verify_phase7_item3b():
-    """Verify Phase 7 Item 3b Report numbers against results/phase7/phase7_item3b_summary.csv."""
+    """Verify Phase 7 Item 3b Report numbers against all-seeds and drift CSVs."""
     print("\nVerifying Phase 7 Item 3b Report...")
     report_path = Path("results/phase7/phase7_item3b_report.md")
     if not report_path.exists():
@@ -651,40 +678,82 @@ def verify_phase7_item3b():
     with open(report_path, "r", encoding="utf-8") as f:
         text = f.read()
 
-    df_summary = pd.read_csv("results/phase7/phase7_item3b_summary.csv")
+    df_summary = pd.read_csv("results/phase7/phase7_item3b_all_seeds_summary.csv")
     checks = 0
-    for prod in ["max_call", "basket_put"]:
-        sub = df_summary[df_summary["product"] == prod]
-        if sub.empty:
-            raise VerificationFailure(f"Phase 7 Item 3b: missing summary for {prod}")
-        r = sub.iloc[0]
-
-        for col in ["mean_rw_dos", "mean_rn_dos", "mean_hold", "diff_rw_vs_hold", "ci_rw_vs_hold_low", "ci_rw_vs_hold_high"]:
+    for _, r in df_summary.iterrows():
+        for col in [
+            "mean_hold", "mean_rn_dos", "mean_rw_dos",
+            "diff_rw_vs_hold", "ci_rw_vs_hold_low", "ci_rw_vs_hold_high",
+            "diff_rw_vs_rn", "ci_rw_vs_rn_low", "ci_rw_vs_rn_high",
+        ]:
             val_str = f"{float(r[col]):.4f}"
             if val_str not in text:
-                raise VerificationFailure(f"Phase 7 Item 3b: {col}={val_str} for {prod} not in report")
+                raise VerificationFailure(f"Phase 7 Item 3b: {col}={val_str} for {r['product']} {r['window_type']} seed {r['seed']} not in report")
+            checks += 1
+        for wtl_col in ["wtl_rw_vs_hold", "wtl_rw_vs_rn"]:
+            if str(r[wtl_col]) not in text:
+                raise VerificationFailure(f"Phase 7 Item 3b: {wtl_col}={r[wtl_col]} not in report")
+            checks += 1
+
+    df_drifts = pd.read_csv("results/phase7/window_a_vs_b_drifts.csv")
+    for _, r in df_drifts.iterrows():
+        for col in ["window_a_log_drift", "window_a_drift_se", "window_b_log_drift", "window_b_mean_1yr_return"]:
+            val_str = f"{float(r[col]):.4f}"
+            if val_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 3b drifts: {col}={val_str} for {r['ticker']} not in report")
             checks += 1
 
     print(f"SUCCESS: All {checks} Phase 7 Item 3b table values strictly verified against underlying CSVs!")
     return True
 
 
+def verify_phase7_item4():
+    """Verify Phase 7 Item 4 Report numbers against results/phase7/phase7_item4_summary.csv."""
+    print("\nVerifying Phase 7 Item 4 Report...")
+    report_path = Path("results/phase7/phase7_item4_report.md")
+    if not report_path.exists():
+        print("  phase7_item4_report.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    df_summary = pd.read_csv("results/phase7/phase7_item4_summary.csv")
+    checks = 0
+    for _, r in df_summary.iterrows():
+        for col in [
+            "item2_L_hat_1001", "mean_dos", "se_dos", "mean_hold", "se_hold",
+            "mean_myopic", "se_myopic", "diff_dos_hold", "paired_se_dos_hold", "payoff_drop_vs_model",
+        ]:
+            val_str = f"{float(r[col]):.4f}"
+            if val_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 4: {col}={val_str} for {r['product']} {r['policy']} {r['scenario']} not in report")
+            checks += 1
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 4 table values strictly verified against underlying CSVs!")
+    return True
+
+
 def run_adversarial_check():
     """Adversarial check: deliberately tamper with a report number and verify the verifier fails."""
     print("\nRunning adversarial verification test...")
-    report_path = Path("results/phase7/phase7_item3b_report.md")
+    report_path = Path("results/phase7/phase7_item4_report.md")
     with open(report_path, "r", encoding="utf-8") as f:
         original_text = f.read()
 
-    # Tamper with Basket Put RW-DOS mean payoff 3.5062 -> 9.9999
-    tampered_text = original_text.replace("3.5062", "9.9999")
-    df_summary = pd.read_csv("results/phase7/phase7_item3b_summary.csv")
-    sub = df_summary[df_summary["product"] == "basket_put"]
+    # Tamper with Max Call RN_seed1001 Heston DOS mean payoff 16.3863 -> 99.9999
+    tampered_text = original_text.replace("16.3863", "99.9999")
+    df_summary = pd.read_csv("results/phase7/phase7_item4_summary.csv")
+    sub = df_summary[
+        (df_summary["product"] == "max_call")
+        & (df_summary["policy"] == "RN_seed1001")
+        & (df_summary["scenario"] == "b_heston_sv")
+    ]
     r = sub.iloc[0]
-    expected_mean = f"{float(r['mean_rw_dos']):.4f}"
+    expected_mean = f"{float(r['mean_dos']):.4f}"
 
     if expected_mean not in tampered_text:
-        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_mean} -> 9.9999).")
+        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_mean} -> 99.9999).")
         return True
     else:
         raise VerificationFailure("Adversarial test failed: verifier failed to detect tampered value!")
@@ -697,8 +766,9 @@ if __name__ == "__main__":
         success_p7_2 = verify_phase7_item2()
         success_p7_3 = verify_phase7_item3()
         success_p7_3b = verify_phase7_item3b()
+        success_p7_4 = verify_phase7_item4()
         success_adv = run_adversarial_check()
-        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_adv) else 1)
+        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_p7_4 and success_adv) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)

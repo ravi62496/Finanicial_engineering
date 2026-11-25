@@ -1,0 +1,2 @@
+run_id,git_commit,git_dirty,start_time,end_time,case,seed,steps,warm_start,lr_decay,t_train,num_windows,provenance_type,source_log_path,notes
+phase7_item3b_basket_put_rw_drift_seed3003_1795580685,199d14ea9a59a1ef264c79f46958f3326a692d4b,True,2026-11-25T09:54:45.158737,2026-11-25T10:05:31.969749,basket_put,3003,9000,True,linear_30pct,646.81,7,runner-written,results/runs/phase7_item3b_basket_put_rw_drift_seed3003_1795580685.csv,Phase 7 Item 3b exploratory RW-drift policy training seed 3003
