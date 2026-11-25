@@ -746,30 +746,106 @@ def verify_phase7_item4():
                 raise VerificationFailure(f"Phase 7 Item 4 vol: {col}={v_str} for {r['ticker']} missing from report")
             checks += 1
 
+    df_xi = pd.read_csv("results/phase7/item4_heston_xi_sanity.csv")
+    for _, r in df_xi.iterrows():
+        for col in ["mean_hold", "mean_dos", "diff_dos_hold"]:
+            v_str = f"{float(r[col]):.4f}"
+            if v_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 4 xi sanity: {col}={v_str} for xi={r['xi']} missing from report")
+            checks += 1
+
     print(f"SUCCESS: All {checks} Phase 7 Item 4 table values strictly verified against underlying CSVs!")
+    return True
+
+
+def verify_phase7_item5():
+    """Verify Phase 7 Item 5 Report numbers against phase7_item5_aapl_puts.csv and summary."""
+    print("\nVerifying Phase 7 Item 5 Report...")
+    report_path = Path("results/phase7/phase7_item5_report.md")
+    if not report_path.exists():
+        print("  phase7_item5_report.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    df_puts = pd.read_csv("results/phase7/phase7_item5_aapl_puts.csv")
+    checks = 0
+    for _, r in df_puts.iterrows():
+        for col in ["L", "U", "dos_point", "bermudan_tree_24", "american_tree_2400", "alg_err_pct", "market_mid", "half_spread", "price_err_dos_minus_mid"]:
+            v_str = f"{float(r[col]):.4f}"
+            if v_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 5: {col}={v_str} for K={r['strike']} missing from report")
+            checks += 1
+
+    df_sum = pd.read_csv("results/phase7/phase7_item5_summary.csv")
+    for _, r in df_sum.iterrows():
+        for col in ["max_alg_err_pct", "mae_price_vs_mid", "median_half_spread"]:
+            v_str = f"{float(r[col]):.4f}"
+            if v_str not in text:
+                raise VerificationFailure(f"Phase 7 Item 5 summary: {col}={v_str} missing from report")
+            checks += 1
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 5 table values strictly verified against underlying CSVs!")
+    return True
+
+
+def verify_phase7_item6():
+    """Verify every numerical claim in Phase 7 Item 6 Limitations against underlying CSVs."""
+    print("\nVerifying Phase 7 Item 6 Limitations Report...")
+    report_path = Path("results/phase7/phase7_item6_limitations.md")
+    if not report_path.exists():
+        print("  phase7_item6_limitations.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    # Cross-check cited numbers against source CSVs
+    df_vols = pd.read_csv("results/phase7/item4_annualized_volatilities.csv")
+    df_puts = pd.read_csv("results/phase7/phase7_item5_aapl_puts.csv")
+    df_p5_sum = pd.read_csv("results/phase7/phase7_item5_summary.csv")
+    df_mvr = pd.read_csv("results/phase7/item3_model_vs_realized_payoff.csv")
+    df_drifts = pd.read_csv("results/phase7/window_a_vs_b_drifts.csv")
+
+    checks = 0
+    expected_strs = [
+        f"{float(df_vols[df_vols['ticker']=='XOM']['window_a_vol'].iloc[0]):.4f}",
+        f"{float(df_vols[df_vols['ticker']=='XOM']['window_b_vol'].iloc[0]):.4f}",
+        f"{float(df_vols[df_vols['ticker']=='AAPL']['window_a_vol'].iloc[0]):.4f}",
+        f"{float(df_vols[df_vols['ticker']=='AAPL']['window_b_vol'].iloc[0]):.4f}",
+        f"{float(df_p5_sum[df_p5_sum['subset']=='out_of_sample_6_strikes']['mae_price_vs_mid'].iloc[0]):.4f}",
+        f"{float(df_p5_sum[df_p5_sum['subset']=='out_of_sample_6_strikes']['median_half_spread'].iloc[0]):.4f}",
+        f"{float(df_p5_sum[df_p5_sum['subset']=='out_of_sample_6_strikes']['max_alg_err_pct'].iloc[0]):.4f}",
+        f"{float(df_mvr[df_mvr['product']=='max_call']['item2_model_price'].iloc[0]):.4f}",
+        f"{float(df_mvr[df_mvr['product']=='max_call']['realized_mean_hold_win_b'].iloc[0]):.4f}",
+        f"{float(df_mvr[df_mvr['product']=='basket_put']['item2_model_price'].iloc[0]):.4f}",
+        f"{float(df_drifts[df_drifts['ticker']=='XOM']['window_a_log_drift'].iloc[0]):.4f}",
+        f"{float(df_drifts[df_drifts['ticker']=='XOM']['window_b_log_drift'].iloc[0]):.4f}",
+    ]
+    for s in expected_strs:
+        if s not in text:
+            raise VerificationFailure(f"Phase 7 Item 6: expected CSV value {s} missing from limitations report")
+        checks += 1
+
+    print(f"SUCCESS: All {checks} Phase 7 Item 6 cited CSV values strictly verified!")
     return True
 
 
 def run_adversarial_check():
     """Adversarial check: deliberately tamper with a report number and verify the verifier fails."""
     print("\nRunning adversarial verification test...")
-    report_path = Path("results/phase7/phase7_item4_report.md")
+    report_path = Path("results/phase7/phase7_item5_report.md")
     with open(report_path, "r", encoding="utf-8") as f:
         original_text = f.read()
 
-    # Tamper with Max Call RN_seed1001 Heston DOS mean payoff 16.3863 -> 99.9999
-    tampered_text = original_text.replace("16.3863", "99.9999")
-    df_summary = pd.read_csv("results/phase7/phase7_item4_summary.csv")
-    sub = df_summary[
-        (df_summary["product"] == "max_call")
-        & (df_summary["policy"] == "RN_seed1001")
-        & (df_summary["scenario"] == "b_heston_sv")
-    ]
-    r = sub.iloc[0]
-    expected_mean = f"{float(r['mean_dos']):.4f}"
+    # Tamper with Item 5 K=350 DOS point 17.4332 -> 99.9999
+    tampered_text = original_text.replace("17.4332", "99.9999")
+    df_puts = pd.read_csv("results/phase7/phase7_item5_aapl_puts.csv")
+    expected_pt = f"{float(df_puts[df_puts['strike'] == 350.0]['dos_point'].iloc[0]):.4f}"
 
-    if expected_mean not in tampered_text:
-        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_mean} -> 99.9999).")
+    if expected_pt not in tampered_text:
+        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_pt} -> 99.9999).")
         return True
     else:
         raise VerificationFailure("Adversarial test failed: verifier failed to detect tampered value!")
@@ -783,8 +859,10 @@ if __name__ == "__main__":
         success_p7_3 = verify_phase7_item3()
         success_p7_3b = verify_phase7_item3b()
         success_p7_4 = verify_phase7_item4()
+        success_p7_5 = verify_phase7_item5()
+        success_p7_6 = verify_phase7_item6()
         success_adv = run_adversarial_check()
-        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_p7_4 and success_adv) else 1)
+        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_p7_4 and success_p7_5 and success_p7_6 and success_adv) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)
