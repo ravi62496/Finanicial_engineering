@@ -61,4 +61,6 @@
   - **(a2) Centered bootstrap**: Same 21-day block bootstrap, subtracting each stock's Window-B mean log return and adding the risk-neutral log drift, isolating fat tails and volatility clustering from drift.
   - **(b) Heston stochastic volatility**: Per-stock Heston model with $v_0 = \theta = \sigma_A^2$, $\kappa = 2.0$, $\xi = 0.5$, $\rho_{sv} = -0.7$ under risk-neutral drift, simulated via full-truncation Euler on 252 daily steps with correlated asset shocks.
   - **Pre-registered Criterion**: DOS realized mean payoff $\ge$ Hold-to-Maturity mean payoff in (a), (a2), and (b); report where it is not, and by how much.
+- **Item 4 Scenario (a3) (Exploratory)**:
+  Centered 21-day block bootstrap with each stock's centered log returns rescaled to match its Window-A annualized volatility $\sigma_{A,i}$, plus exact empirical cumulant martingale drift correction. Exploratory, no pass/fail criterion.
 
