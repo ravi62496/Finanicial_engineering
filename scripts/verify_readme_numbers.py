@@ -833,7 +833,7 @@ def verify_phase7_item6():
 
 
 def verify_final_report():
-    """Verify key numbers in FINAL_REPORT.md against underlying CSVs."""
+    """Verify all empirical CSV-backed numbers in FINAL_REPORT.md against underlying CSVs."""
     print("\nVerifying FINAL_REPORT.md...")
     report_path = Path("FINAL_REPORT.md")
     if not report_path.exists():
@@ -845,26 +845,109 @@ def verify_final_report():
 
     df_sc = pd.read_csv("results/runs/scaling_runs.csv")
     df_g = pd.read_csv("results/greeks_identity_verification.csv")
+    df_p1_q = pd.read_csv("results/phase7/data_quality_summary.csv")
+    df_p1_p = pd.read_csv("results/phase7/window_a_parameters.csv")
+    df_p2 = pd.read_csv("results/phase7/phase7_item2_summary.csv")
+    df_p2_re = pd.read_csv("results/phase7/basket_put_seed3003_reevaluation.csv")
     df_p3 = pd.read_csv("results/phase7/phase7_item3_summary.csv")
+    df_p3_mvr = pd.read_csv("results/phase7/item3_model_vs_realized_payoff.csv")
+    df_p3b = pd.read_csv("results/phase7/phase7_item3b_all_seeds_summary.csv")
+    df_drifts = pd.read_csv("results/phase7/window_a_vs_b_drifts.csv")
     df_p4 = pd.read_csv("results/phase7/phase7_item4_summary.csv")
+    df_p4_v = pd.read_csv("results/phase7/item4_annualized_volatilities.csv")
     df_p5 = pd.read_csv("results/phase7/phase7_item5_summary.csv")
+    df_p5_p = pd.read_csv("results/phase7/phase7_item5_aapl_puts.csv")
     df_xi = pd.read_csv("results/phase7/item4_heston_xi_sanity.csv")
 
     checks = 0
-    expected = [
-        f"{float(df_sc[(df_sc['case']=='symmetric')&(df_sc['d']==5)&(df_sc['seed']==1001)]['L'].iloc[0]):.4f}",
-        f"{float(df_sc[(df_sc['case']=='symmetric')&(df_sc['d']==100)&(df_sc['seed']==1001)]['L'].iloc[0]):.4f}",
-        f"{float(df_sc[(df_sc['case']=='asymmetric')&(df_sc['d']==100)&(df_sc['seed']==1001)]['L'].iloc[0]):.4f}",
-        f"{float(df_g['RHS_identity'].iloc[0]):.4f}",
+    expected = []
+
+    # Section 3: Simulated Data
+    for case, d_val in [("symmetric", 5), ("symmetric", 10), ("symmetric", 50), ("symmetric", 100), ("asymmetric", 5), ("asymmetric", 100)]:
+        r = df_sc[(df_sc["case"] == case) & (df_sc["d"] == d_val) & (df_sc["seed"] == 1001)].iloc[0]
+        gap = (r["U"] - r["L"]) / ((r["U"] + r["L"]) / 2.0) * 100.0
+        expected.extend([f"{float(r['L']):.4f}", f"{float(r['U']):.4f}", f"{gap:.3f}%"])
+
+    expected.extend([
         f"{float(df_g['Sum_Deltas_CRN'].iloc[0]):.4f}",
-        f"{float(df_p3[(df_p3['product']=='max_call')&(df_p3['window_type']=='non_overlapping')&(df_p3['seed']==1001)]['diff_dos_hold'].iloc[0]):.4f}",
-        f"{float(df_p4[(df_p4['product']=='max_call')&(df_p4['policy']=='RN_seed1001')&(df_p4['scenario']=='a_real_bootstrap')]['diff_dos_hold'].iloc[0]):.4f}",
-        f"{float(df_p4[(df_p4['product']=='max_call')&(df_p4['policy']=='RN_seed1001')&(df_p4['scenario']=='b_heston_sv')]['diff_dos_hold'].iloc[0]):.4f}",
-        f"{float(df_p5[df_p5['subset']=='out_of_sample_6_strikes']['max_alg_err_pct'].iloc[0]):.4f}",
-        f"{float(df_p5[df_p5['subset']=='out_of_sample_6_strikes']['mae_price_vs_mid'].iloc[0]):.4f}",
-        f"{float(df_xi[(df_xi['xi']==0.01)&(df_xi['n_paths']==400000)]['mean_hold'].iloc[0]):.4f}",
-        f"{float(df_xi[(df_xi['xi']==0.01)&(df_xi['n_paths']==400000)]['mean_dos'].iloc[0]):.4f}",
-    ]
+        f"{float(df_g['Sum_Deltas_se'].iloc[0]):.5f}",
+        f"{float(df_g['RHS_identity'].iloc[0]):.4f}",
+        f"{float(df_g['RHS_se'].iloc[0]):.5f}",
+        f"{float(df_g['abs_diff'].iloc[0]):.5f}",
+    ])
+
+    # Section 4: Window A parameters & Item 1
+    expected.extend([
+        f"{int(df_p1_q['total_rows'].iloc[0]):,}",
+        f"{float(df_p1_p['annualized_volatility'].min()):.4f}",
+        f"{float(df_p1_p['annualized_volatility'].max()):.4f}",
+        f"{float(df_p1_p['div_yield_window_a_avg'].min()):.4f}",
+        f"{float(df_p1_p['div_yield_window_a_avg'].max()):.4f}",
+        f"{float(df_p1_p['risk_free_rate_r'].iloc[0]):.5f}",
+    ])
+
+    # Item 2
+    expected.extend([
+        f"{float(df_p2[df_p2['case']=='max_call']['rel_gap_pct'].max()):.3f}%",
+        f"{float(df_p2[df_p2['case']=='max_call']['L'].mean()):.4f}",
+        f"{float(df_p2[df_p2['case']=='max_call']['lsm_ref'].iloc[0]):.4f}",
+        f"{float(df_p2[df_p2['case']=='basket_put']['rel_gap_pct'].iloc[0]):.3f}%",
+        f"{float(df_p2[df_p2['case']=='basket_put']['rel_gap_pct'].iloc[1]):.3f}%",
+        f"{float(df_p2[df_p2['case']=='basket_put']['rel_gap_pct'].iloc[2]):.3f}%",
+    ])
+
+    # Item 3 & 3b
+    r_p3_mc = df_p3[(df_p3["product"] == "max_call") & (df_p3["window_type"] == "non_overlapping") & (df_p3["seed"] == 1001)].iloc[0]
+    r_p3b_mc = df_p3b[(df_p3b["product"] == "max_call") & (df_p3b["window_type"] == "non_overlapping") & (df_p3b["seed"] == 1001)].iloc[0]
+    r_p3b_bp = df_p3b[(df_p3b["product"] == "basket_put") & (df_p3b["window_type"] == "non_overlapping") & (df_p3b["seed"] == 1001)].iloc[0]
+    expected.extend([
+        f"{float(r_p3_mc['diff_dos_hold']):.4f}",
+        f"{float(r_p3_mc['ci_diff_hold_low']):.4f}",
+        f"{float(r_p3_mc['ci_diff_hold_high']):.4f}",
+        f"{float(r_p3b_mc['mean_rw_dos']):.4f}",
+        f"{float(r_p3b_mc['mean_hold']):.4f}",
+        f"{float(r_p3b_bp['mean_rw_dos']):.4f}",
+        f"{float(df_p3_mvr[df_p3_mvr['product']=='max_call']['item2_model_price'].iloc[0]):.4f}",
+        f"{float(df_p3_mvr[df_p3_mvr['product']=='max_call']['hold_win_b_drift'].iloc[0]):.4f}",
+        f"{float(df_p3_mvr[df_p3_mvr['product']=='max_call']['realized_mean_hold_win_b'].iloc[0]):.4f}",
+        f"{float(df_p3_mvr[df_p3_mvr['product']=='basket_put']['item2_model_price'].iloc[0]):.4f}",
+        f"{float(df_p3_mvr[df_p3_mvr['product']=='basket_put']['hold_win_b_drift'].iloc[0]):.4f}",
+        f"{float(df_p3_mvr[df_p3_mvr['product']=='basket_put']['realized_mean_hold_win_b'].iloc[0]):.4f}",
+    ])
+
+    # Item 4 & xi sanity
+    for pol, scen in [("RN_seed1001", "a_real_bootstrap"), ("RW_seed1001", "a_real_bootstrap"),
+                      ("RN_seed1001", "a2_centered_bootstrap"), ("RW_seed1001", "a2_centered_bootstrap"),
+                      ("RN_seed1001", "b_heston_sv"), ("RW_seed1001", "b_heston_sv")]:
+        r = df_p4[(df_p4["product"] == "max_call") & (df_p4["policy"] == pol) & (df_p4["scenario"] == scen)].iloc[0]
+        expected.extend([f"{float(r['diff_dos_hold']):.4f}", f"{float(r['paired_se_dos_hold']):.4f}"])
+
+    r_xi100 = df_xi[(df_xi["xi"] == 0.01) & (df_xi["n_paths"] == 100000)].iloc[0]
+    r_xi400 = df_xi[(df_xi["xi"] == 0.01) & (df_xi["n_paths"] == 400000)].iloc[0]
+    expected.extend([
+        f"{float(r_xi100['mean_hold']):.4f}",
+        f"{float(r_xi400['mean_hold']):.4f}",
+        f"{float(r_xi400['se_hold']):.4f}",
+        f"{float(r_xi400['mean_dos']):.4f}",
+        f"{float(r_xi400['se_dos']):.4f}",
+    ])
+
+    # Item 5 & 6
+    r_p5_oos = df_p5[df_p5["subset"] == "out_of_sample_6_strikes"].iloc[0]
+    expected.extend([
+        f"{float(r_p5_oos['max_alg_err_pct']):.4f}",
+        f"{float(r_p5_oos['mae_price_vs_mid']):.4f}",
+        f"{float(r_p5_oos['median_half_spread']):.4f}",
+        f"{float(df_p5_p['spot'].iloc[0]):.2f}",
+        f"{float(df_p5_p['sigma_atm'].iloc[0])*100:.4f}\\%",
+        f"{float(df_p5_p[df_p5_p['strike']==320.0]['market_iv_pct'].iloc[0]):.2f}%",
+        f"{float(df_p5_p[df_p5_p['strike']==380.0]['market_iv_pct'].iloc[0]):.2f}%",
+        f"{float(df_p4_v[df_p4_v['ticker']=='XOM']['window_a_vol'].iloc[0]):.4f}",
+        f"{float(df_p4_v[df_p4_v['ticker']=='XOM']['window_b_vol'].iloc[0]):.4f}",
+        f"{float(df_drifts[df_drifts['ticker']=='XOM']['window_a_log_drift'].iloc[0]):.4f}",
+        f"{float(df_drifts[df_drifts['ticker']=='XOM']['window_b_log_drift'].iloc[0]):.4f}",
+    ])
+
     for s in expected:
         if s not in text:
             raise VerificationFailure(f"FINAL_REPORT.md: expected CSV value {s} missing")

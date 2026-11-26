@@ -44,6 +44,9 @@ Before touching real market data, we reproduced the paper's simulated Black-Scho
 
 ## 4. Phase 7: Real-Market Data Evaluation (Items 1–6)
 
+> [!NOTE]
+> **History Rewrite Provenance**: During final hygiene cleanup, `git filter-branch` purged raw Yahoo Finance CSVs from `v1.2-simulated..phase7` (leaving `v1-simulated`, `v1.1-simulated`, and `v1.2-simulated` untouched). Consequently, the `git_commit` hashes recorded at runtime inside `results/runs/phase7_*.csv` and the reproduction table below refer to the pre-filter commits; [results/runs/COMMIT_MAP.csv](file:///c:/Users/ravi8/Downloads/financial_eng_project/results/runs/COMMIT_MAP.csv) maps every pre-filter hash to its corresponding rewritten commit.
+
 To test DOS outside textbook inputs, we split daily equity data (`AAPL`, `MSFT`, `JPM`, `XOM`, `JNJ`) into two non-overlapping periods:
 - **Window A (`2012-01-03` to `2018-12-31`)**: Used exclusively to estimate volatilities (`0.1481` to `0.2550`), Ledoit-Wolf shrunk correlations (`0.2362` to `0.4849`), average dividend yields (`0.0172` to `0.0322`), and the risk-free rate proxy (`^IRX`, `r = 0.00476`).
 - **Window B (`2019-01-02` to `2026-11-23`, `1,985` trading days)**: Held strictly out-of-sample for testing.
