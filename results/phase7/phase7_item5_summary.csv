@@ -1,0 +1,3 @@
+git_commit,git_dirty,subset,n_strikes,max_alg_err_pct,all_alg_pass_0_5pct,mae_price_vs_mid,median_half_spread,mae_le_half_spread,mae_iv_pp
+e45ae5793e8a13899f6e47cf845c8cf4d21314ea,True,out_of_sample_6_strikes,6,0.0118,True,1.3054,0.3375,False,2.09
+e45ae5793e8a13899f6e47cf845c8cf4d21314ea,True,all_7_strikes,7,0.0118,True,1.0621,0.35,False,1.58

@@ -1,0 +1,2 @@
+run_id,git_commit,git_dirty,start_time,end_time,case,seed,steps,warm_start,lr_decay,t_train,num_windows,provenance_type,source_log_path,notes
+phase7_item3b_max_call_rw_drift_seed3003_1795579378,199d14ea9a59a1ef264c79f46958f3326a692d4b,True,2026-11-25T09:32:58.477482,2026-11-25T09:43:45.835407,max_call,3003,9000,True,linear_30pct,647.36,7,runner-written,results/runs/phase7_item3b_max_call_rw_drift_seed3003_1795579378.csv,Phase 7 Item 3b exploratory RW-drift policy training seed 3003

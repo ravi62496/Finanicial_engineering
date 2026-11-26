@@ -42,6 +42,7 @@ class BlackScholesSimulator(Simulator):
         N: int,
         substeps: int = 1,
         discrete_dividend: Optional[Dict[str, float]] = None,
+        log_drift: Optional[Union[float, torch.Tensor]] = None,
         device: Optional[torch.device] = None,
         dtype: torch.dtype = torch.float32,
     ):
@@ -87,9 +88,17 @@ class BlackScholesSimulator(Simulator):
         self.L = torch.linalg.cholesky(corr_matrix)
         self.cholesky = self.L
 
-        # Precompute drift per substep for continuous dividend:
-        # drift = (r - delta_i - 0.5 * sigma_i^2) * dt_sub
-        self.drift_sub = (self.r - self.delta - 0.5 * self.sigma ** 2) * self._dt_sub
+        # Precompute drift per substep:
+        # Either explicit real-world log-drift or risk-neutral (r - delta_i - 0.5 * sigma_i^2) * dt_sub
+        if log_drift is not None:
+            if isinstance(log_drift, (int, float)):
+                self.log_drift = torch.full((d,), float(log_drift), device=self.device, dtype=self.dtype)
+            else:
+                self.log_drift = torch.as_tensor(log_drift, device=self.device, dtype=self.dtype)
+            self.drift_sub = self.log_drift * self._dt_sub
+        else:
+            self.log_drift = None
+            self.drift_sub = (self.r - self.delta - 0.5 * self.sigma ** 2) * self._dt_sub
         self.vol_sub = self.sigma * math.sqrt(self._dt_sub)
 
     @property

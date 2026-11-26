@@ -1,0 +1,8 @@
+window_id,start_idx,start_date,end_date,AAPL_ret,MSFT_ret,JPM_ret,XOM_ret,JNJ_ret,payoff_hold,tau_hold,payoff_myopic,tau_myopic,payoff_hindsight,tau_hindsight,payoff_dos_seed1001,tau_dos_seed1001,payoff_dos_seed2002,tau_dos_seed2002,payoff_dos_seed3003,tau_dos_seed3003,product,window_type
+window_00,0,2019-01-02,2020-01-02,0.9019,0.5884,0.4207,0.0174,0.1426,0.0,12,0.0,12,0.0,1,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
+window_01,252,2020-01-02,2020-12-31,0.7671,0.3848,-0.0994,-0.4186,0.0782,0.0,12,1.1205,1,22.2866,3,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
+window_02,504,2020-12-31,2021-12-31,0.3382,0.5121,0.2462,0.4845,0.087,0.0,12,0.0,12,0.0,1,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
+window_03,756,2021-12-31,2023-01-03,-0.2957,-0.2876,-0.1467,0.7406,0.0416,0.0,12,0.0281,2,6.8843,9,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
+window_04,1008,2023-01-03,2024-01-04,0.4545,0.5358,0.2686,-0.0393,-0.0985,0.0,12,0.0,12,0.0,1,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
+window_05,1260,2024-01-04,2025-01-06,0.3468,0.1628,0.4051,0.053,-0.1056,0.0,12,0.0,12,0.0,1,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
+window_06,1512,2025-01-06,2026-01-08,0.0573,0.1175,0.3693,0.1408,0.4322,0.0,12,0.2754,2,11.7394,3,0.0,12,0.0,12,0.0,12,basket_put,non_overlapping
