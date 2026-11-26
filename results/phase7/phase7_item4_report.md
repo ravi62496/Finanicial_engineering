@@ -87,11 +87,12 @@ Check: $\mathbb{E}[\exp(-(r - \delta_i)T) S_T^i] = 100.0000$ within 4 SE ($|z| <
 
 ## 4. Heston Volatility-of-Volatility ($\xi$) Sanity Test (`item4_heston_xi_sanity.csv`)
 
-Setting $\xi = 0.01$ (nearly deterministic volatility) confirms that the Max-Call value returns to approximately the Black-Scholes value ($\approx 19.57$ for Hold, $19.68$ for DOS):
+Setting $\xi = 0.01$ (nearly deterministic volatility) confirms that the Max-Call value returns toward the Black-Scholes value (`19.5719` for Hold). At $100,000$ paths, Hold was `19.3977` vs `19.5719` (a `0.9%` / `2.9 SE` Monte Carlo fluctuation). Re-running $\xi = 0.01$ at $400,000$ paths yields Hold = `19.5003` ($\pm 0.0301$) and DOS = `19.5744` ($\pm 0.0284$):
 
-| $\xi$ (vol-of-vol) | Hold Mean ($\pm$ SE) | DOS Mean ($\pm$ SE) | DOS - Hold |
-|:---:|:---:|:---:|:---:|
-| **0.01** | 19.3977 ($\pm$0.0600) | 19.5207 ($\pm$0.0567) | +0.1231 |
-| **0.10** | 18.7560 ($\pm$0.0547) | 18.8724 ($\pm$0.0525) | +0.1164 |
-| **0.25** | 17.7384 ($\pm$0.0476) | 17.8265 ($\pm$0.0462) | +0.0881 |
-| **0.50** | 16.3338 ($\pm$0.0399) | 16.3863 ($\pm$0.0391) | +0.0525 |
+| $\xi$ (vol-of-vol) | Paths ($N$) | Hold Mean ($\pm$ SE) | DOS Mean ($\pm$ SE) | DOS - Hold |
+|:---:|:---:|:---:|:---:|:---:|
+| **0.01** | 100,000 | 19.3977 ($\pm$0.0600) | 19.5207 ($\pm$0.0567) | +0.1231 |
+| **0.01** | 400,000 | 19.5003 ($\pm$0.0301) | 19.5744 ($\pm$0.0284) | +0.0741 |
+| **0.10** | 100,000 | 18.7560 ($\pm$0.0547) | 18.8724 ($\pm$0.0525) | +0.1164 |
+| **0.25** | 100,000 | 17.7384 ($\pm$0.0476) | 17.8265 ($\pm$0.0462) | +0.0881 |
+| **0.50** | 100,000 | 16.3338 ($\pm$0.0399) | 16.3863 ($\pm$0.0391) | +0.0525 |

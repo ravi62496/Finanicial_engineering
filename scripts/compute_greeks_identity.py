@@ -1,5 +1,6 @@
 import sys
-sys.path.insert(0, r"c:\Users\ravi8\Downloads\financial_eng_project")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import math
 import time

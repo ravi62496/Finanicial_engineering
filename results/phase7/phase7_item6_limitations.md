@@ -40,8 +40,8 @@
 ## 2. Plain-Language Summary: What This Does and Does Not Show
 
 **What this evaluation DOES show**:
-- The Deep Optimal Stopping (DOS) neural network solves high-dimensional and 1D Bermudan optimal-stopping problems with high numerical accuracy—matching a 2,400-step binomial tree on live AAPL strikes to within **`0.0118%`** (Item 5) and achieving sub-`0.23%` duality gaps on 5-asset real-parameter benchmarks (Item 2), while beating naive myopic early exercise on Max-Calls by over `$41` per window (Item 3).
-- When fed a realistic model (such as real-world drift in Item 3b or Heston stochastic volatility in Item 4), DOS adapts its stopping boundary sensibly: holding longer when stocks trend up and exercising puts promptly during crashes when positive drift erodes put value.
+- The Deep Optimal Stopping (DOS) neural network solves Bermudan optimal-stopping problems accurately inside the assumed model: it matches the 24-date Bermudan binomial tree on live AAPL strikes within **`0.0118%`** (Item 5; differing from the continuous-exercise American tree by `0.08%–0.12%`, the discretization effect of 24 dates) and achieves `0.006%–0.229%` duality gaps on 5-asset real-parameter benchmarks (Item 2).
+- When fed a different drift or volatility model (such as real-world drift in Item 3b or Heston stochastic volatility in Item 4), DOS adapts its stopping boundary sensibly: holding longer when stocks trend up and exercising puts promptly during crashes when positive drift erodes put value.
 
 **What this evaluation DOES NOT show**:
 - It does **not** show that a risk-neutral option-pricing rule is a profitable directional trading strategy against hold-to-maturity in a real-world bull market (over `7` independent windows, `DOS - Hold` shows no statistically significant difference, and under real-return bootstrap `(a)` Max-Call `RN_seed1001` trails Hold by `-$4.9422`).

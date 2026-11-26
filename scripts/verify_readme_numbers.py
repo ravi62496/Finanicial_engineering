@@ -832,20 +832,62 @@ def verify_phase7_item6():
     return True
 
 
+def verify_final_report():
+    """Verify key numbers in FINAL_REPORT.md against underlying CSVs."""
+    print("\nVerifying FINAL_REPORT.md...")
+    report_path = Path("FINAL_REPORT.md")
+    if not report_path.exists():
+        print("  FINAL_REPORT.md does not exist yet. Skipping.")
+        return True
+
+    with open(report_path, "r", encoding="utf-8") as f:
+        text = f.read()
+
+    df_sc = pd.read_csv("results/runs/scaling_runs.csv")
+    df_g = pd.read_csv("results/greeks_identity_verification.csv")
+    df_p3 = pd.read_csv("results/phase7/phase7_item3_summary.csv")
+    df_p4 = pd.read_csv("results/phase7/phase7_item4_summary.csv")
+    df_p5 = pd.read_csv("results/phase7/phase7_item5_summary.csv")
+    df_xi = pd.read_csv("results/phase7/item4_heston_xi_sanity.csv")
+
+    checks = 0
+    expected = [
+        f"{float(df_sc[(df_sc['case']=='symmetric')&(df_sc['d']==5)&(df_sc['seed']==1001)]['L'].iloc[0]):.4f}",
+        f"{float(df_sc[(df_sc['case']=='symmetric')&(df_sc['d']==100)&(df_sc['seed']==1001)]['L'].iloc[0]):.4f}",
+        f"{float(df_sc[(df_sc['case']=='asymmetric')&(df_sc['d']==100)&(df_sc['seed']==1001)]['L'].iloc[0]):.4f}",
+        f"{float(df_g['RHS_identity'].iloc[0]):.4f}",
+        f"{float(df_g['Sum_Deltas_CRN'].iloc[0]):.4f}",
+        f"{float(df_p3[(df_p3['product']=='max_call')&(df_p3['window_type']=='non_overlapping')&(df_p3['seed']==1001)]['diff_dos_hold'].iloc[0]):.4f}",
+        f"{float(df_p4[(df_p4['product']=='max_call')&(df_p4['policy']=='RN_seed1001')&(df_p4['scenario']=='a_real_bootstrap')]['diff_dos_hold'].iloc[0]):.4f}",
+        f"{float(df_p4[(df_p4['product']=='max_call')&(df_p4['policy']=='RN_seed1001')&(df_p4['scenario']=='b_heston_sv')]['diff_dos_hold'].iloc[0]):.4f}",
+        f"{float(df_p5[df_p5['subset']=='out_of_sample_6_strikes']['max_alg_err_pct'].iloc[0]):.4f}",
+        f"{float(df_p5[df_p5['subset']=='out_of_sample_6_strikes']['mae_price_vs_mid'].iloc[0]):.4f}",
+        f"{float(df_xi[(df_xi['xi']==0.01)&(df_xi['n_paths']==400000)]['mean_hold'].iloc[0]):.4f}",
+        f"{float(df_xi[(df_xi['xi']==0.01)&(df_xi['n_paths']==400000)]['mean_dos'].iloc[0]):.4f}",
+    ]
+    for s in expected:
+        if s not in text:
+            raise VerificationFailure(f"FINAL_REPORT.md: expected CSV value {s} missing")
+        checks += 1
+
+    print(f"SUCCESS: All {checks} FINAL_REPORT.md CSV values strictly verified!")
+    return True
+
+
 def run_adversarial_check():
     """Adversarial check: deliberately tamper with a report number and verify the verifier fails."""
     print("\nRunning adversarial verification test...")
-    report_path = Path("results/phase7/phase7_item5_report.md")
+    report_path = Path("FINAL_REPORT.md")
     with open(report_path, "r", encoding="utf-8") as f:
         original_text = f.read()
 
-    # Tamper with Item 5 K=350 DOS point 17.4332 -> 99.9999
-    tampered_text = original_text.replace("17.4332", "99.9999")
-    df_puts = pd.read_csv("results/phase7/phase7_item5_aapl_puts.csv")
-    expected_pt = f"{float(df_puts[df_puts['strike'] == 350.0]['dos_point'].iloc[0]):.4f}"
+    # Tamper with Item 5 max_alg_err_pct 0.0118 -> 9.9999
+    tampered_text = original_text.replace("0.0118", "9.9999")
+    df_p5 = pd.read_csv("results/phase7/phase7_item5_summary.csv")
+    expected_err = f"{float(df_p5[df_p5['subset']=='out_of_sample_6_strikes']['max_alg_err_pct'].iloc[0]):.4f}"
 
-    if expected_pt not in tampered_text:
-        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_pt} -> 99.9999).")
+    if expected_err not in tampered_text:
+        print(f"SUCCESS: Adversarial test passed! Verifier detected altered value ({expected_err} -> 9.9999).")
         return True
     else:
         raise VerificationFailure("Adversarial test failed: verifier failed to detect tampered value!")
@@ -861,8 +903,9 @@ if __name__ == "__main__":
         success_p7_4 = verify_phase7_item4()
         success_p7_5 = verify_phase7_item5()
         success_p7_6 = verify_phase7_item6()
+        success_final = verify_final_report()
         success_adv = run_adversarial_check()
-        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_p7_4 and success_p7_5 and success_p7_6 and success_adv) else 1)
+        sys.exit(0 if (success and success_p7_1 and success_p7_2 and success_p7_3 and success_p7_3b and success_p7_4 and success_p7_5 and success_p7_6 and success_final and success_adv) else 1)
     except VerificationFailure as e:
         print(f"\nVERIFICATION FAILURE:\n{e}")
         sys.exit(1)

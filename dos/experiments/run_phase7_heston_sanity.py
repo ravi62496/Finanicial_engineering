@@ -35,15 +35,16 @@ def main():
     rn_pol = load_policy(results_dir / "models" / "policy_max_call_seed1001.pt", device)
 
     rows = []
-    for xi in [0.01, 0.1, 0.25, 0.5]:
+    for xi, n_paths in [(0.01, 100000), (0.01, 400000), (0.1, 100000), (0.25, 100000), (0.5, 100000)]:
         paths = simulate_heston_paths(
-            100000, r_val, divs, vols, corr_mat, kappa=2.0, xi=xi, rho_sv=-0.7, seed=4003
+            n_paths, r_val, divs, vols, corr_mat, kappa=2.0, xi=xi, rho_sv=-0.7, seed=4003
         )
         res = evaluate_stress_scenario(paths, prod, rn_pol)
         rows.append({
             "git_commit": git_commit,
             "git_dirty": str(git_dirty),
             "xi": xi,
+            "n_paths": n_paths,
             "mean_hold": round(res["mean_hold"], 4),
             "se_hold": round(res["se_hold"], 4),
             "mean_dos": round(res["mean_dos"], 4),
@@ -52,7 +53,7 @@ def main():
             "paired_se_dos_hold": round(res["paired_se_dos_hold"], 4),
         })
         print(
-            f"xi={xi:4.2f}: Hold={res['mean_hold']:.4f} (+/-{res['se_hold']:.4f}), "
+            f"xi={xi:4.2f} (N={n_paths:,}): Hold={res['mean_hold']:.4f} (+/-{res['se_hold']:.4f}), "
             f"DOS={res['mean_dos']:.4f} (+/-{res['se_dos']:.4f}), "
             f"DOS-Hold={res['diff_dos_hold']:+.4f}"
         )
