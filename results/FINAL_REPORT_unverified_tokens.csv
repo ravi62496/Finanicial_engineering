@@ -1,0 +1,188 @@
+line,token,category,source_csv,formula,context
+3,2019,constant,,,"**Project**: Empirical & Numerical Evaluation of Deep Optimal Stopping (Becker, "
+4,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,**Scope**: Simulated Benchmarks (`v1.2-simulated`) and Real-Market Data Evaluati
+9,1,constant,,,## 1. The Problem
+13,1,constant,,,"In 1 dimension (a single stock), classic **binomial trees** solve this problem e"
+13,5,constant,,,"In 1 dimension (a single stock), classic **binomial trees** solve this problem e"
+13,100,constant,,,"In 1 dimension (a single stock), classic **binomial trees** solve this problem e"
+17,2,constant,,,## 2. The Method
+19,1,constant,,,**Deep Optimal Stopping (DOS)** replaces the impossible price grid with a sequen
+19,1,constant,,,**Deep Optimal Stopping (DOS)** replaces the impossible price grid with a sequen
+19,1,constant,,,**Deep Optimal Stopping (DOS)** replaces the impossible price grid with a sequen
+20,1,constant,,,"1. At date $n$, the network takes the current stock prices and immediate payoff,"
+20,0,constant,,,"1. At date $n$, the network takes the current stock prices and immediate payoff,"
+20,1,constant,,,"1. At date $n$, the network takes the current stock prices and immediate payoff,"
+21,2,constant,,,"2. During training, a smooth (""soft"") stopping rule lets gradients flow so the n"
+22,3,constant,,,"3. After training, the learned rule is converted to a crisp (""hard"") `0` or `1` "
+22,0,constant,,,"3. After training, the learned rule is converted to a crisp (""hard"") `0` or `1` "
+22,1,constant,,,"3. After training, the learned rule is converted to a crisp (""hard"") `0` or `1` "
+23,"4,096,000",constant,,,- **Primal Lower Bound ($\hat{L}$)**: The average payoff achieved by actually fo
+24,"1,024",constant,,,- **Dual Upper Bound ($\hat{U}$)**: Using the network's stopping probabilities t
+24,"16,384",constant,,,- **Dual Upper Bound ($\hat{U}$)**: Using the network's stopping probabilities t
+25,2,constant,,,"- When $\hat{L}$ and $\hat{U}$ are close, the **relative duality gap** $(\hat{U}"
+29,3,constant,,,## 3. Validation on Simulated Data (`v1.2-simulated`)
+31,"9,000",constant,,,"Before touching real market data, we reproduced the paper's simulated Black-Scho"
+31,30%,constant,,,"Before touching real market data, we reproduced the paper's simulated Black-Scho"
+31,1001,constant,,,"Before touching real market data, we reproduced the paper's simulated Black-Scho"
+33,2,constant,,,- **Symmetric Bermudan Max-Call** ($d = 2$ to $100$ assets):
+33,100,constant,,,- **Symmetric Bermudan Max-Call** ($d = 2$ to $100$ assets):
+34,5,constant,,,"- $d=5$: $\hat{L} = 26.1451$, $\hat{U} = 26.1491$ (gap `0.015%`)"
+35,10,constant,,,"- $d=10$: $\hat{L} = 38.3150$, $\hat{U} = 38.3737$ (gap `0.153%`)"
+36,50,constant,,,"- $d=50$: $\hat{L} = 69.5641$, $\hat{U} = 69.9397$ (gap `0.538%`)"
+37,100,constant,,,"- $d=100$: $\hat{L} = 83.3724$, $\hat{U} = 83.8571$ (gap `0.580%`)"
+38,2,constant,,,- **Asymmetric Bermudan Max-Call** ($d = 2$ to $100$ assets):
+38,100,constant,,,- **Asymmetric Bermudan Max-Call** ($d = 2$ to $100$ assets):
+39,5,constant,,,"- $d=5$: $\hat{L} = 38.0031$, $\hat{U} = 38.0126$ (gap `0.025%`)"
+40,100,constant,,,"- $d=100$: $\hat{L} = 302.1775$, $\hat{U} = 303.4661$ (gap `0.426%`)"
+41,5,constant,,,- **Greeks Euler Identity** (`results/greeks_identity_verification.csv`): Using 
+41,0.28,derived,results/greeks_identity_verification.csv,abs_diff / Sum_Deltas_se = 0.00199 / 0.00716,- **Greeks Euler Identity** (`results/greeks_identity_verification.csv`): Using 
+45,4,constant,,,## 4. Phase 7: Real-Market Data Evaluation (Items 1–6)
+45,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,## 4. Phase 7: Real-Market Data Evaluation (Items 1–6)
+45,1,constant,,,## 4. Phase 7: Real-Market Data Evaluation (Items 1–6)
+45,6,constant,,,## 4. Phase 7: Real-Market Data Evaluation (Items 1–6)
+51,0.2362,derived,results/phase7/window_a_correlation_matrix.csv,min off-diagonal Ledoit-Wolf correlation,- **Window A (`2012-01-03` to `2018-12-31`)**: Used exclusively to estimate vola
+51,0.4849,derived,results/phase7/window_a_correlation_matrix.csv,max off-diagonal Ledoit-Wolf correlation,- **Window A (`2012-01-03` to `2018-12-31`)**: Used exclusively to estimate vola
+52,"1,985",derived,results/phase7/phase7_item3_summary.csv,total Window B trading days,"- **Window B (`2019-01-02` to `2026-11-23`, `1,985` trading days)**: Held strict"
+56,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| Phase 7 Item | Experiment / Test | Pre-Registered Criterion | Observed Result 
+58,1,constant,,,"| **Item 1** | Data & Parameter Audit | Clean series, split continuity, shrinkag"
+58,0,constant,,,"| **Item 1** | Data & Parameter Audit | Clean series, split continuity, shrinkag"
+58,15%,constant,,,"| **Item 1** | Data & Parameter Audit | Clean series, split continuity, shrinkag"
+59,2,constant,,,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+59,0.5%,threshold,,,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+59,2,constant,,,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+59,19.3563,derived,results/phase7/phase7_item2_summary.csv,lsm_ref - 2 * lsm_se = 19.3889 - 2 * 0.0163,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+59,2,constant,,,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+59,3,constant,,,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+59,19.6620,derived,dos/benchmarks/lsm.py (CUDA float64 OLS),Stronger LSM degree 3 + max + payoff on Window A params,| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text
+60,2,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,0.5%,threshold,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,2,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,1001,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,2002,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,3003,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,0.048%,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,0.070%,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,4,threshold,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,6,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+60,3003,constant,,,| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\te
+61,2,constant,,,| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+61,3,constant,,,| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+61,0.10,constant,,,| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+61,0.104%,derived,results/phase7/phase7_item2_summary.csv,"std(L) / mean(L) across max_call seeds 1001, 2002, 3003",| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+61,0.0204,derived,results/phase7/phase7_item2_summary.csv,"std(L) across max_call seeds 1001, 2002, 3003",| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+61,0.123%,derived,results/phase7/phase7_item2_summary.csv,"std(L) / mean(L) across basket_put seeds 1001, 2002, 3003",| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+61,0.0083,derived,results/phase7/phase7_item2_summary.csv,"std(L) across basket_put seeds 1001, 2002, 3003",| **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mea
+62,3,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,95%,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,0,threshold,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,1001,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,+0.8997,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,1,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,5,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+62,1,constant,,,| **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DO
+63,3,constant,,,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,95%,constant,,,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,0,threshold,,,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,0,threshold,,,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+63,0,threshold,,,| **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{
+64,3,constant,,,| **Item 3b** | Real-World Drift Policy *(Exploratory)* | Exploratory (no pass/f
+64,3,constant,,,| **Item 3b** | Real-World Drift Policy *(Exploratory)* | Exploratory (no pass/f
+64,4,threshold,,,| **Item 3b** | Real-World Drift Policy *(Exploratory)* | Exploratory (no pass/f
+64,0,threshold,,,| **Item 3b** | Real-World Drift Policy *(Exploratory)* | Exploratory (no pass/f
+65,4,threshold,,,| **Item 4** | Max-Call Stress `(a)` Real Bootstrap | $\text{DOS mean} \ge \text
+65,001,constant,,,| **Item 4** | Max-Call Stress `(a)` Real Bootstrap | $\text{DOS mean} \ge \text
+65,001,constant,,,| **Item 4** | Max-Call Stress `(a)` Real Bootstrap | $\text{DOS mean} \ge \text
+66,4,threshold,,,| **Item 4** | Max-Call Stress `(a2)` Centered RN | $\text{DOS mean} \ge \text{H
+66,001,constant,,,| **Item 4** | Max-Call Stress `(a2)` Centered RN | $\text{DOS mean} \ge \text{H
+66,001,constant,,,| **Item 4** | Max-Call Stress `(a2)` Centered RN | $\text{DOS mean} \ge \text{H
+66,+0.0354,constant,,,| **Item 4** | Max-Call Stress `(a2)` Centered RN | $\text{DOS mean} \ge \text{H
+67,4,threshold,,,| **Item 4** | Max-Call Stress `(b)` Heston SV | $\text{DOS mean} \ge \text{Hold
+67,001,constant,,,| **Item 4** | Max-Call Stress `(b)` Heston SV | $\text{DOS mean} \ge \text{Hold
+67,+0.0525,constant,,,| **Item 4** | Max-Call Stress `(b)` Heston SV | $\text{DOS mean} \ge \text{Hold
+67,001,constant,,,| **Item 4** | Max-Call Stress `(b)` Heston SV | $\text{DOS mean} \ge \text{Hold
+67,+0.0006,constant,,,| **Item 4** | Max-Call Stress `(b)` Heston SV | $\text{DOS mean} \ge \text{Hold
+68,4,threshold,,,"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+68,001,constant,,,"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+68,3,constant,,,"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+68,001,constant,,,"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+68,+1.2829,derived,results/phase7/phase7_item4_summary.csv,diff_dos_hold for basket_put RW_seed1001 scenario (a),"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+68,-1.5623,derived,results/phase7/phase7_item4_summary.csv,diff_dos_hold for basket_put RW_seed1001 scenario (a2),"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+68,-1.3629,derived,results/phase7/phase7_item4_summary.csv,diff_dos_hold for basket_put RW_seed1001 scenario (b),"| **Item 4** | Basket-Put Stress `(a), (a2), (b)` | $\text{DOS mean} \ge \text{H"
+69,5,constant,,,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+69,0.5,constant,,,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+69,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+69,320,constant,,,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+69,380,constant,,,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+69,95%,constant,,,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+69,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,| **Item 5** | Listed AAPL Puts (Algorithm Error) | $|\text{DOS} - \text{BermTre
+70,5,constant,,,| **Item 5** | Listed AAPL Puts (Model Error) | Report MAE vs `median(Half-Sprea
+70,6,constant,,,| **Item 5** | Listed AAPL Puts (Model Error) | Report MAE vs `median(Half-Sprea
+70,2.09,constant,,,| **Item 5** | Listed AAPL Puts (Model Error) | Report MAE vs `median(Half-Sprea
+73,1,constant,,,1. **Risk-Neutral Pricing vs Real-World Outcomes** (`item3_model_vs_realized_pay
+73,2,constant,,,1. **Risk-Neutral Pricing vs Real-World Outcomes** (`item3_model_vs_realized_pay
+74,2,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,12,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,27,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,03,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,4.153%,derived,results/phase7/phase7_item5_aapl_puts.csv,r_irx * 100,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,24,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,320,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,380,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,"2,400",constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,0.075%,derived,results/phase7/phase7_item5_aapl_puts.csv,(american_tree_2400 - bermudan_tree_24) / american_tree_2400 * 100 at K=380,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,0.116%,derived,results/phase7/phase7_item5_aapl_puts.csv,(american_tree_2400 - bermudan_tree_24) / american_tree_2400 * 100 at K=320,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,0.08%,derived,results/phase7/phase7_item5_aapl_puts.csv,rounded lower bound of discretization gap range,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,0.12%,derived,results/phase7/phase7_item5_aapl_puts.csv,rounded upper bound of discretization gap range,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,24,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,1001,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,320,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+74,380,constant,,,2. **Algorithm Accuracy vs Model Error on Live AAPL Options** (`phase7_item5_aap
+75,3,constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,"1,000,000",constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,4,threshold,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,1.68,constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,0.01,constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,"100,000",constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,19.5719,constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,0.9%,derived,results/phase7/item4_heston_xi_sanity.csv; item3_model_vs_realized_payoff.csv,(19.3977 - 19.5719) / 19.5719,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,2.9,derived,results/phase7/item4_heston_xi_sanity.csv; item3_model_vs_realized_payoff.csv,abs(19.3977 - 19.5719) / 0.0600,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,"400,000",constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,001,constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+75,+0.0990,constant,,,"3. **Stress Tests & Martingale Verification** (`item4_martingale_tests.csv`, `it"
+79,5,constant,,,## 5. Limitations (`phase7_item6_limitations.md`)
+81,1,constant,,,1. **Constant Volatility**: Ignores time-varying volatility (XOM `0.1748` $\righ
+82,2,constant,,,2. **Risk-Neutral vs Real-World Drift**: Risk-neutral policies assume near-zero 
+83,3,constant,,,3. **Volatility Regime Shifts**: Window-B volatilities exceeded Window-A across 
+83,5,constant,,,3. **Volatility Regime Shifts**: Window-B volatilities exceeded Window-A across 
+84,4,threshold,,,4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+84,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+84,1,constant,,,4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+84,83,derived,results/phase7/phase7_item3_summary.csv,number of 21-day rolling starts in Window B,4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+84,0.0562,derived,results/phase7/window_a_vs_b_drifts.csv,min window_a_drift_se (JNJ),4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+84,0.0966,derived,results/phase7/window_a_vs_b_drifts.csv,max window_a_drift_se (AAPL),4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+84,+0.1031,constant,,,4. **Small Backtest Sample & Drift Noise**: Only `7` independent 1-year windows 
+85,5,constant,,,5. **One-Day Option Snapshot**: Historical option chains are unavailable in `yfi
+85,5,constant,,,5. **One-Day Option Snapshot**: Historical option chains are unavailable in `yfi
+86,6,constant,,,6. **Rate & Dividend Approximations**: `^IRX` replaced timed-out FRED series; di
+87,7,derived,results/phase7/phase7_item3_summary.csv,floor(1985 / 252) non-overlapping 1-yr windows,"7. **Yahoo Data Quality**: Off-hours option queries returned zero bids, requirin"
+88,8,constant,,,8. **In-Model Certification Only**: Tight duality gaps (`0.006%–0.229%`) certify
+88,0.006%,derived,results/phase7/phase7_item2_summary.csv,min rel_gap_pct for max_call,8. **In-Model Certification Only**: Tight duality gaps (`0.006%–0.229%`) certify
+92,6,constant,,,## 6. Reproduction Guide (`Table -> Script -> CSV -> Commit`)
+98,1,constant,,,| Item 1 Data & Params | `dos/experiments/run_phase7_item1.py` | `results/phase7
+99,2,constant,,,| Item 2 Benchmarks | `dos/experiments/run_phase7_item2.py` | `results/phase7/ph
+100,2,constant,,,| Item 2 Seed 3003 Re-eval | `dos/experiments/reevaluate_basket_put_seed3003.py`
+100,3003,constant,,,| Item 2 Seed 3003 Re-eval | `dos/experiments/reevaluate_basket_put_seed3003.py`
+100,003,constant,,,| Item 2 Seed 3003 Re-eval | `dos/experiments/reevaluate_basket_put_seed3003.py`
+100,003,constant,,,| Item 2 Seed 3003 Re-eval | `dos/experiments/reevaluate_basket_put_seed3003.py`
+101,3,constant,,,"| Item 3 Backtest & Tables | `dos/experiments/run_phase7_item3.py`, `run_phase7_"
+102,3,constant,,,"| Item 3b Exploratory | `dos/experiments/run_phase7_item3b.py`, `run_phase7_item"
+103,4,constant,,,"| Item 4 Stress & Sanity | `dos/experiments/run_phase7_item4.py`, `run_phase7_he"
+104,5,constant,,,| Item 5 Listed AAPL Puts | `dos/experiments/run_phase7_item5.py` | `results/pha
+105,1,constant,,,| Full Verification | `scripts/verify_readme_numbers.py` | Verifies README + Ite
+105,6,constant,,,| Full Verification | `scripts/verify_readme_numbers.py` | Verifies README + Ite

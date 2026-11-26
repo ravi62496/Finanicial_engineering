@@ -43,10 +43,10 @@
 
 | Product | DOS Mean Lower Bound $\hat{L}$ | LSM Degree 2 ($V \pm \text{SE}$) | Stronger LSM: Degree 3 + Max + Payoff ($V \pm \text{SE}$) | DOS Advantage vs Deg 2 | DOS Advantage vs Stronger LSM |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **Max Call** | **19.6593** | 19.3889 $\pm$ 0.0163 | 19.6602 $\pm$ 0.0179 | **+0.2704** (+1.39%) | -0.0009 (-0.005%, within MC error) |
-| **Basket Put** | **6.7848** | 6.7711 $\pm$ 0.0082 | 6.7740 $\pm$ 0.0082 | **+0.0137** (+0.20%) | +0.0108 (+0.16%, within 1.3 SE) |
+| **Max Call** | **19.6593** | 19.3889 $\pm$ 0.0163 | 19.6620 $\pm$ 0.0178 | **+0.2704** (+1.39%) | -0.0027 (-0.014%, within MC error) |
+| **Basket Put** | **6.7848** | 6.7711 $\pm$ 0.0082 | 6.7735 $\pm$ 0.0082 | **+0.0137** (+0.20%) | +0.0113 (+0.17%, within 1.4 SE) |
 
-*Finding*: Standard quadratic LSM underestimates the Bermudan max-call option because individual asset powers cannot capture the non-linear "max" boundary in 5 dimensions. When explicitly augmented with degree-3 polynomials, the max price coordinate, and immediate payoff, LSM reaches $19.6602$, matching DOS ($19.6593$). Thus, DOS matches a well-designed LSM.
+*Finding*: Standard quadratic LSM underestimates the Bermudan max-call option because individual asset powers cannot capture the non-linear "max" boundary in 5 dimensions. When explicitly augmented with degree-3 polynomials, the max price coordinate, and immediate payoff (with `float64` OLS regression), LSM reaches $19.6620$, matching DOS ($19.6593$). Thus, DOS matches a well-designed LSM.
 
 ---
 

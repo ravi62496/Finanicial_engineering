@@ -155,3 +155,23 @@ All figures below are generated strictly from `results/runs/scaling_runs.csv` an
 2. `figures/runtime_vs_d.png`: Wall-clock evaluation times (lower bound $t_L$ on $4.1\text{M}$ paths and upper bound $t_U$ on $1024 \times 16384$ paths) vs dimension.
 3. `figures/basket_put_comparison.png`: European vs LSM vs DOS lower/upper bounds.
 4. `figures/greeks_crn_variance_reduction.png`: CRN variance reduction across portfolio assets.
+
+---
+
+## 5. Phase 7 Reproducibility & Environment Setup
+
+### Environment Installation (Pinned Versions & GPU)
+Exact package versions used for all experiments are pinned in `requirements.txt` (including CUDA 12.4 PyTorch via `--extra-index-url https://download.pytorch.org/whl/cu124`):
+```bash
+pip install -r requirements.txt
+```
+- **GPU vs CPU Note**: `torch==2.6.0+cu124` requires a CUDA 12.4-compatible NVIDIA GPU. On CPU-only machines, install standard `torch==2.6.0` instead. Note that `dos/benchmarks/lsm.py` solves all OLS regressions in `float64` (`torch.linalg.lstsq`) so that CPU and CUDA `float32` simulations agree without conditioning loss.
+
+### Restoring `data/raw/` from Backup & Verifying SHA256
+Raw Yahoo Finance files are excluded from git (`data/raw/` is in `.gitignore`) and archived externally (`phase7_data_raw_backup.zip`). To restore and verify against `data/raw/download_manifest.json`:
+1. Extract `phase7_data_raw_backup.zip` into `data/raw/`.
+2. Verify file SHA256 checksums against `data/raw/download_manifest.json`:
+   ```bash
+   python -c "import json, hashlib; from pathlib import Path; man=json.load(open('data/raw/download_manifest.json')); [print(e['filename'], 'OK' if hashlib.sha256(Path(e['filepath']).read_bytes()).hexdigest()==e['sha256'] else 'MISMATCH') for e in man]"
+   ```
+- **Tests Skipped Without `data/raw/`**: Running `python -m unittest discover tests` on a fresh clone without restoring `data/raw/` skips 2 tests in `tests/test_phase7_backtest.py` (`test_no_window_b_data_leakage` and `test_window_b_partition_geometry`), while the remaining 47 tests and `scripts/verify_readme_numbers.py` run in full.

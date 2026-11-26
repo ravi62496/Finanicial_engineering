@@ -56,7 +56,7 @@ To test DOS outside textbook inputs, we split daily equity data (`AAPL`, `MSFT`,
 | Phase 7 Item | Experiment / Test | Pre-Registered Criterion | Observed Result (from CSV) | Status |
 |:---:|:---|:---|:---|:---|
 | **Item 1** | Data & Parameter Audit | Clean series, split continuity, shrinkage corr | `0` NaNs across `3,745` rows; JNJ vol `0.1481` flagged `< 15%`; FRED timed out (`^IRX` fallback) | **COMPLETED** |
-| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text{LSM}} - 2\text{SE}$ | Max gap `0.229%`; $\hat{L}=19.6593 \ge 19.3563$ (Deg-2 LSM `19.3889`; Deg-3+max+payoff `19.6602`) | **MET** |
+| **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text{LSM}} - 2\text{SE}$ | Max gap `0.229%`; $\hat{L}=19.6593 \ge 19.3563$ (Deg-2 LSM `19.3889`; Deg-3+max+payoff `19.6620`) | **MET** |
 | **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text{LSM}} - 2\text{SE}$ | Seeds 1001/2002 gap `0.107%`/`0.031%`; seed 3003 initial `-0.193%` (`INVERTED_BOUNDS_FLAG`, re-eval `0.048%–0.070%` in 4/6 runs) | **MET** *(seed 3003 flagged & re-eval)* |
 | **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mean}(\hat{L}) < 0.10\%$ | Max-Call `0.104%` (`0.0204`), Basket Put `0.123%` (`0.0083`) | **NOT MET** |
 | **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DOS} - \text{Hold}$ excludes `0` | Seed 1001: `-4.7292`, CI `[-15.0872, +0.8997]` (`1W/5T/1L`) | **No statistically significant difference** |

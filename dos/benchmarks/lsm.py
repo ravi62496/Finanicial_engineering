@@ -106,16 +106,17 @@ class LongstaffSchwartzPricer:
                 x_itm = x_n[itm_mask]
                 y_continuation = cash_flows[itm_mask]
 
-                # Build design matrix Phi(x)
-                phi = self._build_basis(x_itm, n=n)
+                # Build design matrix Phi(x) and solve OLS in float64 for numerical stability
+                phi = self._build_basis(x_itm, n=n).double()
+                y_64 = y_continuation.double().unsqueeze(-1)
 
                 # Solve OLS: beta = (Phi^T Phi)^{-1} Phi^T Y
-                lstsq_res = torch.linalg.lstsq(phi, y_continuation.unsqueeze(-1))
+                lstsq_res = torch.linalg.lstsq(phi, y_64)
                 beta = lstsq_res.solution.squeeze(-1)
                 self.regression_weights[n] = beta
 
                 # Estimate continuation value for ITM paths
-                continuation_hat = phi @ beta
+                continuation_hat = (phi @ beta).to(dtype=x_itm.dtype)
                 exercise_mask = immediate_payoff[itm_mask] >= continuation_hat
 
                 # Update cash flows
@@ -160,8 +161,8 @@ class LongstaffSchwartzPricer:
                 itm = (immediate > 0.0) & (~stopped)
 
                 if itm.any() and n in self.regression_weights:
-                    phi = self._build_basis(x_n[itm], n=n)
-                    continuation_val = phi @ self.regression_weights[n]
+                    phi = self._build_basis(x_n[itm], n=n).double()
+                    continuation_val = (phi @ self.regression_weights[n]).to(dtype=dtype)
                     exercise = immediate[itm] >= continuation_val
 
                     new_stops = torch.zeros_like(stopped)
