@@ -877,10 +877,17 @@ def verify_final_report():
     expected = []
 
     # Section 3: Simulated Data
-    for case, d_val in [("symmetric", 5), ("symmetric", 10), ("symmetric", 50), ("symmetric", 100), ("asymmetric", 5), ("asymmetric", 100)]:
+    for case, d_val in [("symmetric", 5), ("symmetric", 10), ("symmetric", 20), ("symmetric", 50), ("symmetric", 100), ("asymmetric", 2), ("asymmetric", 5), ("asymmetric", 100)]:
         r = df_sc[(df_sc["case"] == case) & (df_sc["d"] == d_val) & (df_sc["seed"] == 1001)].iloc[0]
         gap = (r["U"] - r["L"]) / ((r["U"] + r["L"]) / 2.0) * 100.0
         expected.extend([f"{float(r['L']):.4f}", f"{float(r['U']):.4f}", f"{gap:.3f}%"])
+
+    # Section 3: d=10 run-to-run spread & MBRC non-callable
+    df_mbrc = pd.read_csv("results/runs/mbrc_runs.csv")
+    nc_match = re.search(r"Non-callable MC fair value = ([\d.]+)", str(df_mbrc["notes"].iloc[0]))
+    if not nc_match:
+        raise ValueError("Could not parse non-callable MC fair value from mbrc_runs.csv notes")
+    expected.append(f"{float(nc_match.group(1)):.4f}")
 
     expected.extend([
         f"{float(df_g['Sum_Deltas_CRN'].iloc[0]):.4f}",
@@ -910,17 +917,20 @@ def verify_final_report():
         f"{float(df_p2[df_p2['case']=='basket_put']['rel_gap_pct'].iloc[2]):.3f}%",
     ])
 
-    # Item 3 & 3b
-    r_p3_mc = df_p3[(df_p3["product"] == "max_call") & (df_p3["window_type"] == "non_overlapping") & (df_p3["seed"] == 1001)].iloc[0]
-    r_p3b_mc = df_p3b[(df_p3b["product"] == "max_call") & (df_p3b["window_type"] == "non_overlapping") & (df_p3b["seed"] == 1001)].iloc[0]
-    r_p3b_bp = df_p3b[(df_p3b["product"] == "basket_put") & (df_p3b["window_type"] == "non_overlapping") & (df_p3b["seed"] == 1001)].iloc[0]
+    # Item 3 & 3b (all 3 seeds)
+    for sd in [1001, 2002, 3003]:
+        r_p3_s = df_p3[(df_p3["product"] == "max_call") & (df_p3["window_type"] == "non_overlapping") & (df_p3["seed"] == sd)].iloc[0]
+        r_p3b_s = df_p3b[(df_p3b["product"] == "max_call") & (df_p3b["window_type"] == "non_overlapping") & (df_p3b["seed"] == sd)].iloc[0]
+        r_p3b_bp_s = df_p3b[(df_p3b["product"] == "basket_put") & (df_p3b["window_type"] == "non_overlapping") & (df_p3b["seed"] == sd)].iloc[0]
+        expected.extend([
+            f"{float(r_p3_s['diff_dos_hold']):.4f}",
+            f"{float(r_p3_s['ci_diff_hold_low']):.4f}",
+            f"{float(r_p3_s['ci_diff_hold_high']):.4f}",
+            f"{float(r_p3b_s['mean_rw_dos']):.4f}",
+            f"{float(r_p3b_s['mean_hold']):.4f}",
+            f"{float(r_p3b_bp_s['mean_rw_dos']):.4f}",
+        ])
     expected.extend([
-        f"{float(r_p3_mc['diff_dos_hold']):.4f}",
-        f"{float(r_p3_mc['ci_diff_hold_low']):.4f}",
-        f"{float(r_p3_mc['ci_diff_hold_high']):.4f}",
-        f"{float(r_p3b_mc['mean_rw_dos']):.4f}",
-        f"{float(r_p3b_mc['mean_hold']):.4f}",
-        f"{float(r_p3b_bp['mean_rw_dos']):.4f}",
         f"{float(df_p3_mvr[df_p3_mvr['product']=='max_call']['item2_model_price'].iloc[0]):.4f}",
         f"{float(df_p3_mvr[df_p3_mvr['product']=='max_call']['hold_win_b_drift'].iloc[0]):.4f}",
         f"{float(df_p3_mvr[df_p3_mvr['product']=='max_call']['realized_mean_hold_win_b'].iloc[0]):.4f}",
