@@ -1,0 +1,5 @@
+git_commit,git_dirty,timestamp,product,lsm_variant,device,sim_dtype,ols_dtype,lsm_price,lsm_se
+014cb1374eda6ef5d45222a52a98facc66f9feb2,False,2026-11-27T11:25:53.250418,max_call,Deg2,cuda,float32,float64,19.3889,0.0163
+014cb1374eda6ef5d45222a52a98facc66f9feb2,False,2026-11-27T11:25:53.250418,max_call,Deg3+max+pay,cuda,float32,float64,19.662,0.0178
+014cb1374eda6ef5d45222a52a98facc66f9feb2,False,2026-11-27T11:25:53.250418,basket_put,Deg2,cuda,float32,float64,6.7712,0.0082
+014cb1374eda6ef5d45222a52a98facc66f9feb2,False,2026-11-27T11:25:53.250418,basket_put,Deg3+max+pay,cuda,float32,float64,6.7735,0.0082
