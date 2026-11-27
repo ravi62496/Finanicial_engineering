@@ -571,6 +571,20 @@ def verify_phase7_item2():
         checks += 6
 
     print(f"SUCCESS: All {checks} Phase 7 Item 2 table values strictly verified against underlying CSVs!")
+
+    df_lsm = pd.read_csv("results/phase7/item2_lsm_float64_rerun.csv")
+    lsm_checks = 0
+    for _, r in df_lsm[df_lsm["lsm_variant"] == "Deg3+max+pay"].iterrows():
+        p_str = f"{float(r['lsm_price']):.4f}"
+        s_str = f"{float(r['lsm_se']):.4f}"
+        if p_str not in text or s_str not in text:
+            raise VerificationFailure(f"Phase 7 Item 2 float64 LSM rerun {r['product']} ({p_str} +/- {s_str}) missing from report")
+        lsm_checks += 2
+
+    df_diag = pd.read_csv("results/phase7/lsm_device_precision_diagnostic.csv")
+    if len(df_diag) < 12:
+        raise VerificationFailure("lsm_device_precision_diagnostic.csv has unexpectedly few rows")
+    print(f"SUCCESS: All {lsm_checks} Phase 7 Item 2 float64 LSM rerun values and {len(df_diag)} diagnostic rows verified!")
     return True
 
 

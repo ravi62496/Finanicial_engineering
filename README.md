@@ -118,7 +118,8 @@ Issuer minimization problem (`sense=\"min\"`): Dual lower bound $\hat{L}_{\text{
 | 10 | 0.6 | 91.5603 | 91.6802 | 91.6203 | [91.517, 91.696] | [91.536, 91.645] | 0.131% | 92.3451 |
 | 10 | 0.1 | 83.0779 | 83.1385 | 83.1082 | [83.045, 83.154] | [83.078, 83.153] | 0.073% | 83.2200 |
 
-*Disclosure*: As detailed in the project analysis, the paper's non-callable fair value column ($106.285$) is not reproduced under the stated contract parameters (pure NumPy Monte Carlo gives $100.3251$ for $d=2, ho=0.6$ with $P(\text{breach})=21.26\%$). It is explicitly excluded from validated claims.
+*Disclosure*: As detailed in the project analysis, the paper's non-callable fair value column ($106.285$) is not reproduced under the stated contract parameters (pure NumPy Monte Carlo gives $100.3251$ for $d=2, 
+ho=0.6$ with $P(\text{breach})=21.26\%$). It is explicitly excluded from validated claims.
 
 ---
 
@@ -165,7 +166,7 @@ Exact package versions used for all experiments are pinned in `requirements.txt`
 ```bash
 pip install -r requirements.txt
 ```
-- **GPU vs CPU Note**: `torch==2.6.0+cu124` requires a CUDA 12.4-compatible NVIDIA GPU. On CPU-only machines, install standard `torch==2.6.0` instead. Note that `dos/benchmarks/lsm.py` solves all OLS regressions in `float64` (`torch.linalg.lstsq`) so that CPU and CUDA `float32` simulations agree without conditioning loss.
+- **GPU vs CPU Note**: `torch==2.6.0+cu124` requires a CUDA 12.4-compatible NVIDIA GPU. On CPU-only machines, install standard `torch==2.6.0` instead. Note that the LSM regression must run in `float64`; CPU `float32` understated LSM by `1.5–2.9%` (`dos/benchmarks/lsm.py` solves OLS in `float64` by default).
 
 ### Restoring `data/raw/` from Backup & Verifying SHA256
 Raw Yahoo Finance files are excluded from git (`data/raw/` is in `.gitignore`) and archived externally (`phase7_data_raw_backup.zip`). To restore and verify against `data/raw/download_manifest.json`:

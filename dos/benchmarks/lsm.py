@@ -27,6 +27,7 @@ class LongstaffSchwartzPricer:
         use_basket_basis: bool = True,
         include_max: bool = False,
         include_payoff: bool = False,
+        ols_dtype: torch.dtype = torch.float64,
     ):
         self.simulator = simulator
         self.product = product
@@ -34,6 +35,7 @@ class LongstaffSchwartzPricer:
         self.use_basket_basis = use_basket_basis
         self.include_max = include_max
         self.include_payoff = include_payoff
+        self.ols_dtype = ols_dtype
         self.regression_weights: Dict[int, torch.Tensor] = {}
 
     def _build_basis(self, x: torch.Tensor, n: Optional[int] = None) -> torch.Tensor:
@@ -106,12 +108,12 @@ class LongstaffSchwartzPricer:
                 x_itm = x_n[itm_mask]
                 y_continuation = cash_flows[itm_mask]
 
-                # Build design matrix Phi(x) and solve OLS in float64 for numerical stability
-                phi = self._build_basis(x_itm, n=n).double()
-                y_64 = y_continuation.double().unsqueeze(-1)
+                # Build design matrix Phi(x) and solve OLS in self.ols_dtype (default float64)
+                phi = self._build_basis(x_itm, n=n).to(dtype=self.ols_dtype)
+                y_ols = y_continuation.to(dtype=self.ols_dtype).unsqueeze(-1)
 
                 # Solve OLS: beta = (Phi^T Phi)^{-1} Phi^T Y
-                lstsq_res = torch.linalg.lstsq(phi, y_64)
+                lstsq_res = torch.linalg.lstsq(phi, y_ols)
                 beta = lstsq_res.solution.squeeze(-1)
                 self.regression_weights[n] = beta
 
@@ -161,7 +163,7 @@ class LongstaffSchwartzPricer:
                 itm = (immediate > 0.0) & (~stopped)
 
                 if itm.any() and n in self.regression_weights:
-                    phi = self._build_basis(x_n[itm], n=n).double()
+                    phi = self._build_basis(x_n[itm], n=n).to(dtype=self.ols_dtype)
                     continuation_val = (phi @ self.regression_weights[n]).to(dtype=dtype)
                     exercise = immediate[itm] >= continuation_val
 
