@@ -2,7 +2,7 @@
 
 **Project**: Empirical & Numerical Evaluation of Deep Optimal Stopping (Becker, Cheridito, & Jentzen, *JMLR* 2019)  
 **Scope**: Simulated Benchmarks (`v1.2-simulated`) and Real-Market Data Evaluation (`Phase 7`)  
-**Verification**: Every empirical result below comes from a CSV in `results/`. 75 values are machine-checked by `scripts/verify_readme_numbers.py`; the rest are configuration constants, thresholds or derived ratios, listed in `results/FINAL_REPORT_unverified_tokens.csv`. A few Phase 5/6 manifests were reconstructed from run logs and are marked `reconstructed-from-log`.
+**Verification**: Every empirical result below comes from a CSV in `results/`. 97 values are machine-checked by `scripts/verify_readme_numbers.py`; the rest are configuration constants, thresholds or derived ratios, listed in `results/FINAL_REPORT_unverified_tokens.csv`. A few Phase 5/6 manifests were reconstructed from run logs and are marked `reconstructed-from-log`.
 
 ---
 
@@ -30,22 +30,22 @@ In 1 dimension (a single stock), classic **binomial trees** solve this problem e
 
 Before touching real market data, we reproduced the paper's simulated Black-Scholes benchmarks (9,000 steps per network, warm start across dates, linear 30% learning-rate decay, seed `1001`, `results/runs/scaling_runs.csv`):
 
-- **Symmetric Bermudan Max-Call** ($d = 2$ to $100$ assets, vs Paper Table 1 point estimates):
-  - $d=5$: $\hat{L} = 26.1451$, $\hat{U} = 26.1491$ (gap `0.015%`; paper `26.159`, gap `0.023%`)
-  - $d=10$: $\hat{L} = 38.3150$, $\hat{U} = 38.3737$ (gap `0.153%`; paper `38.337`, gap `0.083%` — **marginal miss**, exceeds $1.5\times$ paper gap)
-  - $d=20$: $\hat{L} = 51.5727$, $\hat{U} = 51.8685$ (gap `0.572%`; paper `51.668`, gap `0.375%` — **marginal miss**, exceeds $1.5\times$ paper gap)
-  - $d=50$: $\hat{L} = 69.5641$, $\hat{U} = 69.9397$ (gap `0.538%`; paper `69.736`, gap `0.440%`)
-  - $d=100$: $\hat{L} = 83.3724$, $\hat{U} = 83.8571$ (gap `0.580%`; paper `83.584`, gap `0.487%`)
-- **Asymmetric Bermudan Max-Call** ($d = 2$ to $100$ assets, vs Paper Table 2 point estimates):
-  - $d=2$: $\hat{L} = 19.8253$, $\hat{U} = 19.8028$ (gap `-0.114%`; paper `19.807`, gap `0.056%` — **marginal bound inversion** within MC error)
-  - $d=5$: $\hat{L} = 38.0031$, $\hat{U} = 38.0126$ (gap `0.025%`; paper `37.986`, gap `0.050%`)
-  - $d=100$: $\hat{L} = 302.1775$, $\hat{U} = 303.4661$ (gap `0.426%`; paper `302.765`, gap `0.446%`)
-- **Run-to-Run Spread ($d=10$, Seed 1001 vs Seed 2002)**: Symmetric $d=10$ inter-seed spread is `0.049%` ($|\Delta \hat{L}| = 0.0277$, $|\Delta \hat{U}| = 0.0095$); Asymmetric $d=10$ inter-seed spread is `0.027%` ($|\Delta \hat{L}| = 0.0174$, $|\Delta \hat{U}| = 0.0399$).
+- **Symmetric Bermudan Max-Call** ($d = 2$ to $100$ assets, vs Paper Table 1):
+  - $d=5$: $\hat{L} = 26.1451$, $\hat{U} = 26.1491$ (gap `0.015%`; paper $L/U$ midpoint `26.159`, gap `0.023%`)
+  - $d=10$: $\hat{L} = 38.3150$, $\hat{U} = 38.3737$ (gap `0.153%`; paper $L/U$ midpoint `38.337`, gap `0.083%` — **marginal miss**, exceeds $1.5\times$ paper gap)
+  - $d=20$: $\hat{L} = 51.5727$, $\hat{U} = 51.8685$ (gap `0.572%`; paper $L/U$ midpoint `51.668`, gap `0.375%` — **marginal miss**, exceeds $1.5\times$ paper gap)
+  - $d=50$: $\hat{L} = 69.5641$, $\hat{U} = 69.9397$ (gap `0.538%`; paper $L/U$ midpoint `69.736`, gap `0.440%`)
+  - $d=100$: $\hat{L} = 83.3724$, $\hat{U} = 83.8571$ (gap `0.580%`; paper $L/U$ midpoint `83.584`, gap `0.487%`)
+- **Asymmetric Bermudan Max-Call** ($d = 2$ to $100$ assets, vs Paper Table 2):
+  - $d=2$: $\hat{L} = 19.8253$, $\hat{U} = 19.8028$ (gap `-0.114%`; printed paper point `19.808`, gap `0.056%` — **marginal bound inversion** within MC error)
+  - $d=5$: $\hat{L} = 38.0031$, $\hat{U} = 38.0126$ (gap `0.025%`; printed paper point `37.985`, gap `0.050%`)
+  - $d=100$: $\hat{L} = 302.1775$, $\hat{U} = 303.4661$ (gap `0.426%`; paper $L/U$ midpoint `302.765`, gap `0.446%`)
+- **Seed-to-Seed Gaps ($d=10$, Seed 1001 vs Seed 2002)**: Symmetric $d=10$ gap `0.153%` (seed `1001`) vs `0.056%` (seed `2002`); Asymmetric $d=10$ gap `0.132%` (seed `1001`) vs `0.153%` (seed `2002` — **marginal miss**, `0.153%` vs `0.142%` limit).
 - **Greeks Euler Identity** (`results/greeks_identity_verification.csv`): Using Common Random Numbers on $d=5$, the sum of asset deltas (`1.0117 +/- 0.00716`) matched the Euler homogeneity identity (`1.0097 +/- 0.00094`) within `0.00199` ($0.28\text{ SE}$).
 - **Known Gaps in Simulated Benchmarks**:
   - Paper non-callable MBRC column (`106.285` at $d=2, \rho=0.6$) was not reproduced (`100.3459` in `results/runs/mbrc_runs.csv`, independently confirmed via NumPy).
   - MBRC runs used `3000` steps and 5D basket-put-vs-LSM used `3005` steps with cold start (rather than `9000` steps warm start).
-  - Training-time variance across dimensions remains unexplained.
+  - Training-time variance: identical settings took about `390` s in one session and about `1,030` s in another, cause not established.
   - LSM regression (`dos/benchmarks/lsm.py`) must run in `float64`; CPU `float32` understated LSM by `1.5–2.9%`.
 
 ---
@@ -57,7 +57,7 @@ Before touching real market data, we reproduced the paper's simulated Black-Scho
 
 The pre-registered criteria file (`results/phase7_criteria.md`) was committed (`a5b864a`) before any data download, and all later addenda are dated. To test DOS outside textbook inputs, we split daily equity data (`AAPL`, `MSFT`, `JPM`, `XOM`, `JNJ`) into two non-overlapping periods:
 - **Window A (`2012-01-03` to `2018-12-31`)**: Used exclusively to estimate volatilities (`0.1481` to `0.2550`), Ledoit-Wolf shrunk correlations (`0.2362` to `0.4849`), average dividend yields (`0.0172` to `0.0322`), and the risk-free rate proxy (`^IRX`, `r = 0.00476`).
-- **Window B (`2019-01-02` to `2026-11-23`, `1,985` trading days)**: Held strictly out-of-sample for testing.
+- **Window B (`2019-01-02` to `2026-11-23`, `1,985` trading days)**: Never used to train or estimate the policies; used to evaluate them and to build the stress-test scenarios (Item 4) and explanatory expectations (Item 3).
 
 ### Summary of Pre-Registered Criteria (`MET / NOT MET / TIE`)
 
@@ -65,7 +65,7 @@ The pre-registered criteria file (`results/phase7_criteria.md`) was committed (`
 |:---:|:---|:---|:---|:---|
 | **Item 1** | Data & Parameter Audit | Clean series, split continuity, shrinkage corr | `0` NaNs across `3,745` rows; JNJ vol `0.1481` flagged `< 15%`; FRED timed out (`^IRX` fallback) | **COMPLETED** |
 | **Item 2** | Max-Call Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text{LSM}} - 2\text{SE}$ | Max gap `0.229%`; $\hat{L}=19.6593 \ge 19.3563$ (Deg-2 LSM `19.3889`; Deg-3+max+payoff `19.6620`) | **MET** |
-| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text{LSM}} - 2\text{SE}$ | Seeds 1001/2002 gap `0.107%`/`0.031%`; seed 3003 initial `-0.193%` (`INVERTED_BOUNDS_FLAG`, re-eval `0.048%–0.070%` in 4/6 runs) | **MET** *(seed 3003 flagged & re-eval)* |
+| **Item 2** | Basket-Put Pricing (Window A) | Gap `< 0.5%`; $\hat{L} \ge V_{\text{LSM}} - 2\text{SE}$ | Seeds 1001/2002 gap `0.107%`/`0.031%`; seed 3003 initial `-0.193%` (`INVERTED_BOUNDS_FLAG`; re-eval: 4 of 6 runs normal `0.048%–0.070%` and 2 of 6 inverted on same test seed) | **MET** *(seed 3003 flagged & re-eval)* |
 | **Item 2** | Multi-Seed Stability (3 seeds) | $\text{std}(\hat{L}) / \text{mean}(\hat{L}) < 0.10\%$ | Max-Call `0.104%` (`0.0204`), Basket Put `0.123%` (`0.0083`) | **NOT MET** |
 | **Item 3** | Max-Call Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DOS} - \text{Hold}$ excludes `0` | Seeds 1001/2002/3003: `-4.7292` `[-15.0872, +0.8997]`, `-3.9369` `[-12.7105, +0.8997]`, `-1.7306` `[-6.0914, +0.8997]` (`1W/5T/1L`) | **No statistically significant difference** |
 | **Item 3** | Basket-Put Backtest ($K=7$ windows) | 95% bootstrap CI of $\text{DOS} - \text{Hold}$ excludes `0` | Hold = `0.0000` in all 7 windows; `0.0000`, CI `[0.0000, 0.0000]` (`0W/7T/0L`) | **No statistically significant difference** *(uninformative)* |
@@ -109,5 +109,5 @@ The pre-registered criteria file (`results/phase7_criteria.md`) was committed (`
 | Item 3 Backtest & Tables | `dos/experiments/run_phase7_item3.py`, `run_phase7_item3_tables.py` | `results/phase7/phase7_item3_summary.csv`, `item3_*.csv` | `8242aac` (`old: 59451f4`), `7d8f6e3` (`old: b933a94`) |
 | Item 3b Exploratory | `dos/experiments/run_phase7_item3b.py`, `run_phase7_item3b_additions.py` | `results/phase7/phase7_item3b_all_seeds_summary.csv`, `window_a_vs_b_drifts.csv` | `5848fa1` (`old: 7a3dd68`), `7d8f6e3` (`old: b933a94`) |
 | Item 4 Stress & Sanity | `dos/experiments/run_phase7_item4.py`, `run_phase7_heston_sanity.py` | `results/phase7/phase7_item4_summary.csv`, `item4_*.csv` | `04dfe0e` (`old: ee18d72`), `5c2278c` (`old: b083b59`) |
-| Item 5 Listed AAPL Puts | `dos/experiments/run_phase7_item5.py` | `results/phase7/phase7_item5_aapl_puts.csv`, `phase7_item5_summary.csv` | `54fed22` (`old: 11e89dd`) |
-| Full Verification | `scripts/verify_readme_numbers.py` | Verifies README + Items 1–6 + `FINAL_REPORT.md` + adversarial check | `v2.1.2-final` |
+| Item 5 Listed AAPL Puts | `dos/experiments/run_phase7_item5.py` | `results/phase7/phase7_item5_aapl_puts.csv`, `phase7_item5_summary.csv` | `96740ae` (`old: e45ae57`; committed `54fed22` / `old: 11e89dd`) |
+| Full Verification | `scripts/verify_readme_numbers.py` | Verifies README + Items 1–6 + `FINAL_REPORT.md` + adversarial check | `v2.1.3-final` |

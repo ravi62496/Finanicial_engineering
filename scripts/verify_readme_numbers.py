@@ -882,7 +882,11 @@ def verify_final_report():
         gap = (r["U"] - r["L"]) / ((r["U"] + r["L"]) / 2.0) * 100.0
         expected.extend([f"{float(r['L']):.4f}", f"{float(r['U']):.4f}", f"{gap:.3f}%"])
 
-    # Section 3: d=10 run-to-run spread & MBRC non-callable
+    # Section 3: d=10 seed 1001 vs 2002 gaps & MBRC non-callable
+    for case, d_val, sd in [("symmetric", 10, 2002), ("asymmetric", 10, 1001), ("asymmetric", 10, 2002)]:
+        r = df_sc[(df_sc["case"] == case) & (df_sc["d"] == d_val) & (df_sc["seed"] == sd)].iloc[0]
+        gap = (r["U"] - r["L"]) / ((r["U"] + r["L"]) / 2.0) * 100.0
+        expected.append(f"{gap:.3f}%")
     df_mbrc = pd.read_csv("results/runs/mbrc_runs.csv")
     nc_match = re.search(r"Non-callable MC fair value = ([\d.]+)", str(df_mbrc["notes"].iloc[0]))
     if not nc_match:
